@@ -16,10 +16,12 @@ on:
   push:
     branches:
       - main
-    # Documentation does not change the images: skip the build and deploy when a push only touches it.
+    # Documentation and Terraform do not change the images: skip the build and deploy when a push only
+    # touches them. Terraform is applied by hand after the merge (docs/infrastructure.md).
     paths-ignore:
       - "docs/**"
       - "**.md"
+      - "infra/**"
 
 permissions:
   contents: read
