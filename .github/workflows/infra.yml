@@ -1,0 +1,116 @@
+name: Infra
+
+# terraform plan on pull requests that touch infra/, posted as one comment per root.
+# Not a required check (docs/branch-protection.md): a required check cannot have a `paths:` filter.
+on:
+  pull_request:
+    paths:
+      - "infra/**"
+      - ".github/workflows/infra.yml"
+
+permissions:
+  contents: read
+  id-token: write # the OIDC token that AWS exchanges for the plan role's credentials
+  pull-requests: write # the plan comment
+
+# A new push to the same pull request cancels the plan still running for the old one.
+concurrency:
+  group: infra-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    name: Terraform plan (${{ matrix.root }})
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false # one root failing must not hide the other's plan
+      matrix:
+        root: [global, envs/dev]
+
+    defaults:
+      run:
+        working-directory: infra/${{ matrix.root }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Same version as the laptops that apply (docs/infrastructure.md).
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.2
+          terraform_wrapper: false
+
+      # No AWS keys in GitHub: a 1-hour login through OIDC, only for this repo's pull requests.
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_PLAN_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - name: Format
+        run: terraform fmt -check -recursive
+
+      - name: Init
+        env:
+          TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+        run: terraform init -input=false -backend-config="bucket=$TF_STATE_BUCKET"
+
+      - name: Validate
+        run: terraform validate -no-color
+
+      # -lock=false: the role is read-only and a plan never writes the state.
+      # continue-on-error: the comment is posted even when the plan fails; the last step fails the job.
+      - name: Plan
+        id: plan
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          terraform plan -input=false -lock=false -no-color 2>&1 | tee plan.txt
+
+      - name: Comment the plan on the pull request
+        uses: actions/github-script@v7
+        env:
+          ROOT: ${{ matrix.root }}
+          PLAN_OUTCOME: ${{ steps.plan.outcome }}
+        with:
+          script: |
+            const fs = require("fs");
+            const root = process.env.ROOT;
+            const marker = `<!-- terraform-plan:${root} -->`;
+
+            const output = fs.readFileSync(`infra/${root}/plan.txt`, "utf8").trim();
+            const summary =
+              output.match(/^(Plan: .*|No changes\..*)$/m)?.[0] ?? "Plan failed, see the details";
+            // GitHub comments are limited to 65536 characters. The end holds the summary.
+            const max = 60000;
+            const shown = output.length > max ? "(start truncated, full plan in the job log)\n" + output.slice(-max) : output;
+
+            const body = [
+              marker,
+              `### Terraform plan: \`infra/${root}\``,
+              `**${summary}** (${process.env.PLAN_OUTCOME})`,
+              "<details><summary>Show plan</summary>",
+              "",
+              "```",
+              shown,
+              "```",
+              "</details>",
+            ].join("\n");
+
+            // Update this root's comment instead of adding a new one on every push.
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number });
+            const existing = comments.find((c) => c.user.type === "Bot" && c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }
+
+      - name: Fail if the plan failed
+        if: steps.plan.outcome == 'failure'
+        run: exit 1
