@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { apiUrl } from "./lib/api";
 import { useAuth } from "./components/AuthProvider";
-import LoadingState from "./components/LoadingState";
 
 // The backend sends a failed login back here with ?error=<code>. The code itself is never shown:
 // unknown codes get the generic message.
@@ -74,7 +73,7 @@ function DemoVideo() {
 }
 
 export default function HomePage() {
-  const { user, isLoading } = useAuth();
+  const { user } = useAuth();
 
   const loginGoogle = () => {
     window.location.href = apiUrl("/oauth2/authorization/google");
@@ -84,10 +83,8 @@ export default function HomePage() {
     window.location.href = apiUrl("/oauth2/authorization/github");
   };
 
-  if (isLoading) {
-    return <LoadingState />;
-  }
-
+  // The landing page does not wait for the session check, so it shows at once even when the backend
+  // is slow or down. A logged-in user sees it for a moment, until AuthProvider sends them to /spends.
   if (user) {
     return null;
   }
