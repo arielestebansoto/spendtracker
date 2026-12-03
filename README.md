@@ -4,7 +4,7 @@ A personal expense tracker that turns a photo of a receipt into a categorized ex
 
 It is a full-stack app built and run in production on AWS by one developer: Spring Boot backend, Next.js frontend, and an asynchronous processing pipeline over SQS.
 
-**Live:** <https://spendtracker.arielsoto.dev> (invite-only, see [Try it](#try-it)).
+**Live:** <https://spendtracker.arielsoto.dev> (log in with Google or GitHub, see [Try it](#try-it)).
 
 ## What this project shows
 
@@ -17,7 +17,7 @@ It is a full-stack app built and run in production on AWS by one developer: Spri
 - **Security.**
   - OAuth2 login with Google or GitHub.
   - CSRF protection.
-  - An invite-only allowlist.
+  - An email allowlist that can limit login to invited people.
   - Rate limiting at nginx and in the backend.
   - Receipt files validated by their content, not their declared type.
 - **Delivery.** CI runs unit tests and Testcontainers integration tests on every pull request. A push to `main` builds the Docker images and deploys them.
@@ -97,7 +97,7 @@ The reasoning behind each decision is in [How it works](docs/architecture.md#key
 
 ## Try it
 
-Login is invite-only, because the app calls paid AI services. To get access, ask the admin, [Ariel Soto](https://github.com/arielestebansoto), by [opening an issue](https://github.com/arielestebansoto/spendtracker/issues/new). To log in with GitHub, your email must be public on your GitHub profile.
+Anyone with a Google or GitHub account can log in. The app calls paid AI services, so each user has a monthly quota of receipts read by AI, and a global quota keeps the whole app inside the AWS free tier.
 
 To run it on your own machine, see [Local development](docs/local-development.md). It needs Docker, a few AWS resources and OAuth apps.
 

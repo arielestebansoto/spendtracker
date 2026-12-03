@@ -36,7 +36,7 @@ A Spend that fails ends up `FAILED` and stays visible so the user can retry it. 
 
 - **Login**: OAuth2 with Google or GitHub through Spring Security, with a server-side session. In production the session cookie is `Secure`, `HttpOnly` and `SameSite=Lax`.
 - **CSRF**: Spring Security's cookie-based CSRF protection. The backend sets an `XSRF-TOKEN` cookie, and the frontend sends it back in the `X-XSRF-TOKEN` header on every request that changes data.
-- **Allowlist**: only emails in the `allowed_emails` table can log in, checked on every login. The table is managed by hand with SQL ([`access-allowlist.md`](access-allowlist.md)).
+- **Allowlist**: when on, only emails in the `allowed_emails` table can log in, checked on every login. It is off in production for now. The table is managed by hand with SQL ([`access-allowlist.md`](access-allowlist.md)).
 - **Rate limits** on receipt uploads, in three layers:
   - nginx, per IP: 10 per minute.
   - The backend, per user: 5 per minute and 30 per day.
