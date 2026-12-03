@@ -10,7 +10,7 @@ const geist = Geist({
 
 export const metadata: Metadata = {
   title: "Spendtracker",
-  description: "Track expenses and manage your personal finances.",
+  description: "Turn a photo of a receipt into a categorized expense.",
 };
 
 // The app has no dark theme. Declaring it light-only stops browsers from darkening it on their own:
