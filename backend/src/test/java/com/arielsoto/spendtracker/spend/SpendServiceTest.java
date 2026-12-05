@@ -36,6 +36,7 @@ import org.springframework.data.domain.PageRequest;
 import com.arielsoto.spendtracker.category.Category;
 import com.arielsoto.spendtracker.category.CategoryRepository;
 import com.arielsoto.spendtracker.queue.ReceiptQueuePublisher;
+import com.arielsoto.spendtracker.receipt.ReceiptMetadata;
 import com.arielsoto.spendtracker.spend.dto.CreateSpendRequest;
 import com.arielsoto.spendtracker.spend.dto.CreateSpendResponse;
 import com.arielsoto.spendtracker.spend.dto.DashboardSummaryResponse;
@@ -246,6 +247,12 @@ class SpendServiceTest {
         return spend;
     }
 
+    // A Spend whose data came from Enrichment, which is what Reclassify needs.
+    private Spend enriched(Spend spend) {
+        spend.setReceiptMetadata(ReceiptMetadata.builder().spend(spend).classifiedAt(NOW).build());
+        return spend;
+    }
+
     private void owns(Spend spend) {
         when(spendRepository.findByIdAndUserId(spend.getId(), spend.getUser().getId()))
             .thenReturn(Optional.of(spend));
@@ -281,6 +288,36 @@ class SpendServiceTest {
         assertThat(spend.getAmount()).isEqualByComparingTo("99.00");
     }
 
+    // The user completes a Spend the pipeline could not, so it counts like any other.
+    @Test
+    void editingAFailedSpendCompletesIt() {
+        Spend spend = spendWithStatus("spends/u/s.jpg", SpendStatus.FAILED);
+        spend.setFailureReason(FailureReason.UNREADABLE_RECEIPT);
+        owns(spend);
+        when(categoryRepository.findByName("Uncategorized")).thenReturn(Optional.of(category()));
+
+        SpendDetailResponse response = spendService.update(spend.getId(), updateRequest(), spend.getUser().getId());
+
+        assertThat(spend.getStatus()).isEqualTo(SpendStatus.PROCESSED);
+        assertThat(spend.getFailureReason()).isNull();
+        assertThat(spend.getReceiptKey()).isEqualTo("spends/u/s.jpg");
+        assertThat(response.status()).isEqualTo(SpendStatus.PROCESSED);
+        assertThat(response.reclassifiable()).isFalse();
+        verifyNoInteractions(queuePublisher);
+    }
+
+    @Test
+    void editingAProcessedSpendKeepsItsStatus() {
+        Spend spend = enriched(spendWithStatus("spends/u/s.jpg", SpendStatus.PROCESSED));
+        owns(spend);
+        when(categoryRepository.findByName("Uncategorized")).thenReturn(Optional.of(category()));
+
+        SpendDetailResponse response = spendService.update(spend.getId(), updateRequest(), spend.getUser().getId());
+
+        assertThat(spend.getStatus()).isEqualTo(SpendStatus.PROCESSED);
+        assertThat(response.reclassifiable()).isTrue();
+    }
+
     @Test
     void editStampsUpdatedAtAndReturnsIt() {
         Spend spend = spendWithStatus("spends/u/s.jpg", SpendStatus.PROCESSED);
@@ -308,7 +345,7 @@ class SpendServiceTest {
 
     @Test
     void reclassifyMovesTheSpendBackToProcessingAndQueuesACategoryOnlyEnrichment() {
-        Spend spend = spendWithStatus("spends/u/s.jpg", SpendStatus.PROCESSED);
+        Spend spend = enriched(spendWithStatus("spends/u/s.jpg", SpendStatus.PROCESSED));
         spend.setClaimToken(UUID.randomUUID());
         owns(spend);
 
@@ -346,6 +383,36 @@ class SpendServiceTest {
         verifyNoInteractions(queuePublisher);
     }
 
+    // A FAILED Spend completed by hand: the worker would drop a category-only message for it, leaving it
+    // PROCESSING until the stuck-Spend cleanup marks it FAILED again.
+    @Test
+    void reclassifyIsRejectedForASpendThatWasNeverEnriched() {
+        Spend spend = spendWithStatus("spends/u/s.jpg", SpendStatus.PROCESSED);
+        owns(spend);
+
+        assertThatThrownBy(() -> spendService.reclassify(spend.getId(), spend.getUser().getId()))
+            .isInstanceOf(SpendNotReclassifiableException.class);
+        assertThat(spend.getStatus()).isEqualTo(SpendStatus.PROCESSED);
+        verifyNoInteractions(queuePublisher);
+    }
+
+    @Test
+    void spendDetailIsReclassifiableOnlyWhenProcessedFromItsReceipt() {
+        Spend enriched = enriched(spendWithStatus("spends/u/a.jpg", SpendStatus.PROCESSED));
+        Spend completedByHand = spendWithStatus("spends/u/b.jpg", SpendStatus.PROCESSED);
+        Spend manual = enriched(spendWithStatus(null, SpendStatus.PROCESSED));
+        Spend failed = enriched(spendWithStatus("spends/u/c.jpg", SpendStatus.FAILED));
+        for (Spend spend : List.of(enriched, completedByHand, manual, failed)) {
+            owns(spend);
+        }
+
+        assertThat(spendService.findByIdAndUserId(enriched.getId(), enriched.getUser().getId()).reclassifiable()).isTrue();
+        assertThat(spendService.findByIdAndUserId(completedByHand.getId(), completedByHand.getUser().getId()).reclassifiable())
+            .isFalse();
+        assertThat(spendService.findByIdAndUserId(manual.getId(), manual.getUser().getId()).reclassifiable()).isFalse();
+        assertThat(spendService.findByIdAndUserId(failed.getId(), failed.getUser().getId()).reclassifiable()).isFalse();
+    }
+
     @Test
     void reclassifyIsRejectedForASpendWithoutAReceipt() {
         Spend spend = spendWithStatus(null, SpendStatus.PROCESSED);
@@ -368,7 +435,7 @@ class SpendServiceTest {
 
     @Test
     void reclassifyWhoseMessageCannotBeQueuedLeavesTheSpendProcessedAndUntouched() {
-        Spend spend = spendWithStatus("spends/u/s.jpg", SpendStatus.PROCESSED);
+        Spend spend = enriched(spendWithStatus("spends/u/s.jpg", SpendStatus.PROCESSED));
         owns(spend);
         doThrow(new RuntimeException("sqs down")).when(queuePublisher).publishForCategoryOnlyEnrichment(any());
 

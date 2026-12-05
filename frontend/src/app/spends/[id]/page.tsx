@@ -25,7 +25,21 @@ type SpendDetail = {
   status: SpendStatus;
   // Set only on a FAILED Spend that cannot be retried.
   failureReason: "UNREADABLE_RECEIPT" | null;
+  // A PROCESSED Spend read from its receipt; false for one the user completed by hand.
+  reclassifiable: boolean;
 };
+
+// The way out of a failed receipt, spelled out in the error box: users don't find the Edit button on their own.
+function EditToComplete({ spendId }: { spendId: string }) {
+  return (
+    <p className="mt-3 text-sm text-foreground">
+      <Link href={`/spends/${spendId}/edit`} className="font-semibold underline underline-offset-4">
+        Edit this spend
+      </Link>{" "}
+      to enter the amount, date and category yourself.
+    </p>
+  );
+}
 
 function formatCurrency(amount: number) {
   return `$${amount.toLocaleString()}`;
@@ -228,7 +242,7 @@ export default function ViewSpendPage() {
         {spend.receiptUrl && (
           <button
             onClick={reclassify}
-            disabled={isReclassifying || spend.status !== "PROCESSED"}
+            disabled={isReclassifying || !spend.reclassifiable}
             className="px-4 py-2 rounded-lg border border-border text-sm hover:bg-accent transition disabled:opacity-50 disabled:cursor-not-allowed"
           >
             Reclassify
@@ -270,8 +284,11 @@ export default function ViewSpendPage() {
         <div className="rounded-xl border border-destructive/50 bg-destructive/10 p-6">
           <p className="text-sm font-medium text-destructive">We could not read this receipt</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            No text was found in the file, or it has more than one page. Delete this spend and
-            upload a clearer photo, or enter the details manually.
+            No text was found in the file, or it has more than one page. Your photo is saved.
+          </p>
+          <EditToComplete spendId={spendId} />
+          <p className="mt-1 text-sm text-muted-foreground">
+            Or delete it and upload a clearer photo.
           </p>
         </div>
       )}
@@ -279,9 +296,9 @@ export default function ViewSpendPage() {
       {spend.status === "FAILED" && spend.failureReason !== "UNREADABLE_RECEIPT" && (
         <div className="rounded-xl border border-destructive/50 bg-destructive/10 p-6">
           <p className="text-sm font-medium text-destructive">We could not process this receipt</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            The image is still saved. Retry to read it again, or delete this spend.
-          </p>
+          <p className="mt-1 text-sm text-muted-foreground">Your photo is saved.</p>
+          <EditToComplete spendId={spendId} />
+          <p className="mt-1 text-sm text-muted-foreground">Or retry to read it again.</p>
           {retryFailed && (
             <p className="mt-2 text-sm text-destructive">Could not retry this spend. Try again.</p>
           )}

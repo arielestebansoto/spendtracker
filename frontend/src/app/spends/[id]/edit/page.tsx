@@ -72,10 +72,13 @@ export default function EditSpendPage() {
 
         const spend = await spendRes.json();
         setIsSpendInProgress(isInProgress(spend.status));
+        // A FAILED Spend still holds the upload's placeholders ("Processing receipt...", 0): start those
+        // empty so the user types the real values. Saving completes it.
+        const isFailed = spend.status === "FAILED";
         setForm({
           categoryId: spend.categoryId,
-          description: spend.description ?? "",
-          amount: String(spend.amount),
+          description: isFailed ? "" : (spend.description ?? ""),
+          amount: isFailed ? "" : String(spend.amount),
           spendDate: spend.spendDate,
         });
         if (spend.receiptUrl) {
