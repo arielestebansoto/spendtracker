@@ -129,6 +129,12 @@ public class SpendService {
         spend.setSpendDate(request.spendDate());
         spend.setUpdatedAt(LocalDateTime.now(clock));
 
+        // Editing a FAILED Spend completes it by hand: it keeps its Receipt image and counts like any other.
+        if (spend.getStatus() == SpendStatus.FAILED) {
+            spend.setStatus(SpendStatus.PROCESSED);
+            spend.setFailureReason(null);
+        }
+
         return toDetailResponse(spend);
     }
 
@@ -146,7 +152,7 @@ public class SpendService {
             throw new SpendWithoutReceiptException();
         }
         rejectIfInProgress(spend);
-        if (spend.getStatus() == SpendStatus.FAILED) {
+        if (spend.getStatus() == SpendStatus.FAILED || !spend.isEnriched()) {
             throw new SpendNotReclassifiableException();
         }
 
@@ -239,8 +245,14 @@ public class SpendService {
             spend.getUpdatedAt(),
             spend.receiptUrl(),
             spend.getStatus(),
-            spend.getFailureReason()
+            spend.getFailureReason(),
+            isReclassifiable(spend)
         );
+    }
+
+    // The same conditions reclassify() checks, so the frontend can offer Reclassify only when it would work.
+    private boolean isReclassifiable(Spend spend) {
+        return spend.getReceiptKey() != null && spend.getStatus() == SpendStatus.PROCESSED && spend.isEnriched();
     }
 
     private SpendListItemResponse toListItemResponse(Spend spend) {

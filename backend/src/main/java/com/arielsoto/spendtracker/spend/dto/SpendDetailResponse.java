@@ -20,6 +20,8 @@ public record SpendDetailResponse(
     String receiptUrl,
     SpendStatus status,
     // Set only on a FAILED Spend that cannot be retried.
-    FailureReason failureReason
+    FailureReason failureReason,
+    // Whether Reclassify is allowed: a PROCESSED Spend whose data came from its Receipt, not typed in by hand.
+    boolean reclassifiable
 ) {
 }

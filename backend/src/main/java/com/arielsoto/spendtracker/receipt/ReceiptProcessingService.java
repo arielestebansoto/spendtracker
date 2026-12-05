@@ -346,7 +346,9 @@ public class ReceiptProcessingService {
     // Returns the Spend if the message is current, or null (logged) for a missing, duplicate or stale one.
     private Spend findForEnrichment(UUID spendId, boolean categoryOnly, String event) {
         Spend spend = spendRepository.findWithUserById(spendId).orElse(null);
-        if (spend != null && isAwaitingEnrichment(spend) && isEnriched(spend) == categoryOnly) {
+        // isEnriched tells which kind of message is current: full Enrichment for a Spend not enriched yet,
+        // category-only for one that is.
+        if (spend != null && isAwaitingEnrichment(spend) && spend.isEnriched() == categoryOnly) {
             return spend;
         }
         log.info(event + "_dropped spendId={} status={}", spendId, spend == null ? "MISSING" : spend.getStatus());
@@ -381,12 +383,6 @@ public class ReceiptProcessingService {
     private boolean giveUp(Spend spend, UUID claimToken, boolean categoryOnly) {
         spend.setStatus(categoryOnly ? SpendStatus.PROCESSED : SpendStatus.FAILED);
         return saveClaimed(spend, claimToken);
-    }
-
-    // Full Enrichment sets classifiedAt, and Extraction clears it, so it tells which kind of message is current.
-    private boolean isEnriched(Spend spend) {
-        ReceiptMetadata metadata = spend.getReceiptMetadata();
-        return metadata != null && metadata.getClassifiedAt() != null;
     }
 
     // Everything is set on the loaded Spend and saved once, so the data and PROCESSED land together.
