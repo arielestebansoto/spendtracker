@@ -24,7 +24,10 @@ public class ClassificationPrompt {
             - amount (number): the TOTAL amount from the receipt. Use the actual number printed on the receipt.
             - category (string): choose the ONE best category name from the supported categories listed below, based on what was purchased
             - description (string): brief summary of what was purchased
-            - date (string|null): date in YYYY-MM-DD format, or null if not visible
+            - date (string|null): date in YYYY-MM-DD format, or null if not visible. The receipt writes dates DAY first
+              (DD/MM/YYYY or DD/MM/YY): 03/12/2026 is 2026-12-03, the 3rd of December. Read the month first only when
+              the day-first reading is impossible, as in 12/25/2026. Month names may be in Spanish, in full or
+              abbreviated (ENE, FEB, MAR, ABR, MAY, JUN, JUL, AGO, SEP, OCT, NOV, DIC): 03/DIC/2026 is 2026-12-03.
             - items (array): list of objects with "description" (string) and "amount" (number) for each line item
             """);
 

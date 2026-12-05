@@ -81,15 +81,18 @@ export default function SettingsPage() {
               AI usage this month
             </h2>
             <div className="space-y-3">
-              <div>
-                <p className="text-sm text-muted-foreground">
-                  Expense extraction
-                </p>
-                <p className="text-sm font-medium">
-                  {aiUsage.analyzeExpenseUsed} of {aiUsage.analyzeExpenseLimit}{" "}
-                  pages used
-                </p>
-              </div>
+              {/* A limit of 0 means AnalyzeExpense is off and receipts use text extraction only. */}
+              {aiUsage.analyzeExpenseLimit > 0 && (
+                <div>
+                  <p className="text-sm text-muted-foreground">
+                    Expense extraction
+                  </p>
+                  <p className="text-sm font-medium">
+                    {aiUsage.analyzeExpenseUsed} of {aiUsage.analyzeExpenseLimit}{" "}
+                    pages used
+                  </p>
+                </div>
+              )}
               <div>
                 <p className="text-sm text-muted-foreground">
                   Text extraction

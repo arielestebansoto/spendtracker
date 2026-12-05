@@ -5,7 +5,7 @@ The technical side of SpendTracker: how a receipt is processed, the decisions be
 ## How a receipt becomes a Spend
 
 1. **Upload**: the backend validates the file (JPEG, PNG or single-page PDF, up to 5 MB), stores it in S3, creates a `PENDING` Spend and queues it for Extraction. The request returns immediately.
-2. **Extraction**: a worker reads the receipt image into raw text with Textract (`AnalyzeExpense`, with `DetectDocumentText` as a fallback) and queues the Spend for Enrichment.
+2. **Extraction**: a worker reads all the text of the receipt image with Textract (`DetectDocumentText`) and queues the Spend for Enrichment. `AnalyzeExpense` is off ([ADR 0004](adr/0004-extraction-with-detect-document-text.md)).
 3. **Enrichment**: a worker sends the raw text, the category descriptions and the user's classification rules to Bedrock in one call. The model returns the amount, date, description, items and category.
 4. **Spend**: the Spend is `PROCESSED`. While it is `PENDING` or `PROCESSING`, the frontend polls its status.
 
@@ -43,7 +43,7 @@ A Spend that fails ends up `FAILED` and stays visible so the user can retry it. 
   - The AI quota below.
 
   nginx also limits the rest of the API, the frontend and the login endpoints per IP ([`nginx.md`](nginx.md)).
-- **AI quotas**: Textract pages and Bedrock tokens are counted per user and globally, every month. A user gets 10 `AnalyzeExpense` pages, 100 `DetectDocumentText` pages and 100,000 Bedrock input and output tokens a month. The global limits keep the whole app inside the AWS free tier. The quota is checked at upload and again before Enrichment.
+- **AI quotas**: Textract pages and Bedrock tokens are counted per user and globally, every month. A user gets 100 `DetectDocumentText` pages and 100,000 Bedrock input and output tokens a month. The `AnalyzeExpense` quota is 0, which turns it off. The global limits keep the whole app inside the AWS free tier. The quota is checked at upload and again before Enrichment.
 - **File validation**: the receipt's type comes from the file's first bytes, not from the `Content-Type` the client declares. Only JPEG, PNG and PDF are accepted, up to 5 MB.
 - **AWS credentials**: no static keys in production. The backend uses the EC2 instance role through the SDK's default credentials chain, and each environment has its own least-privilege IAM policies ([`aws-iam.md`](aws-iam.md)).
 - **Database**: RDS is private. Admins reach it through SSM port forwarding ([`production-database-access.md`](production-database-access.md)).
