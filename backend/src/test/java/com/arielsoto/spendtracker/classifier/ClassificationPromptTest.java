@@ -44,6 +44,22 @@ class ClassificationPromptTest {
         assertThat(prompt).contains("- Transporte: Getting around: taxis, fuel, parking.");
     }
 
+    // Receipts write dates day first: without this the model read 03/12/2026 as 12 March, not 3 December.
+    @Test
+    void promptReadsDatesDayFirstAndSpanishMonthNames() {
+        String prompt = ClassificationPrompt.buildPrompt("receipt text", CATEGORIES, List.of());
+
+        assertThat(prompt).contains("DAY first").contains("03/12/2026 is 2026-12-03");
+        assertThat(prompt).contains("DIC").contains("03/DIC/2026 is 2026-12-03");
+    }
+
+    @Test
+    void categoryOnlyPromptHasNoDateRule() {
+        String prompt = ClassificationPrompt.buildCategoryOnlyPrompt("Shop", List.of(), "text", CATEGORIES, List.of());
+
+        assertThat(prompt).doesNotContain("DAY first");
+    }
+
     @Test
     void promptListsCategoryWithoutDescriptionByNameOnly() {
         String prompt = ClassificationPrompt.buildPrompt(
