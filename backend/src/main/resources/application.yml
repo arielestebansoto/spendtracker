@@ -110,13 +110,15 @@ app:
     per-minute: ${RECEIPT_UPLOADS_PER_MINUTE:5}
     per-day: ${RECEIPT_UPLOADS_PER_DAY:30}
   ai-usage:
+    # AnalyzeExpense is off: with no AnalyzeExpense pages, Extraction reads every Receipt with
+    # DetectDocumentText and Enrichment gets all of its text (docs/adr/0004-extraction-with-detect-document-text.md).
     global:
-      analyze-expense-pages: 100
+      analyze-expense-pages: 0
       detect-text-pages: 1000
       bedrock-input-tokens: 1000000
       bedrock-output-tokens: 1000000
     user:
-      analyze-expense-pages: 10
+      analyze-expense-pages: 0
       detect-text-pages: 100
       bedrock-input-tokens: 100000
       bedrock-output-tokens: 100000
