@@ -1,6 +1,6 @@
 # AWS IAM for the backend
 
-How the backend authenticates to AWS in each environment, and which IAM principals and policies exist. Everything is created by hand in the AWS console.
+How the backend authenticates to AWS in each environment, and which IAM principals and policies exist. The dev user and its policies are in Terraform (`infra/envs/dev/iam.tf`), imported with the names they had in the console, which still differ from the table below until they are renamed (#153). Everything else is created by hand in the AWS console.
 
 ## How the backend finds credentials
 

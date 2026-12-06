@@ -2,6 +2,16 @@
 
 Issue #153 moves the AWS resources that are created by hand today (`docs/sqs-provisioning.md`, `docs/aws-iam.md`, `docs/observability.md`) into Terraform. The full plan, step by step, is in the issue's comments. This doc grows with each step.
 
+## What Terraform manages today
+
+| Root | In Terraform | Still created by hand |
+| --- | --- | --- |
+| `infra/global` | GitHub OIDC provider; role `github-terraform-plan` that CI assumes for `terraform plan` (read-only, cannot read receipts) | |
+| `infra/envs/dev` | IAM user of the local backend and its policies (`iam.tf`) | Receipts bucket, queues and DLQs |
+| `infra/envs/prod` | Not created yet | Everything: EC2 role, receipts bucket, queues and DLQs, log groups, SNS topic, DLQ alarms |
+
+Apply is manual, from `main` after the merge (ADR 0003). Never change a resource from the middle column in the console: the next `terraform plan` shows the difference.
+
 ## Your own AWS login (IAM Identity Center)
 
 Terraform runs from your machine with **your** admin credentials, never with the `dev-spendtracker` key (that one only reaches dev resources, see `docs/aws-iam.md`). Your login goes through IAM Identity Center (SSO), not through an IAM user's access key:

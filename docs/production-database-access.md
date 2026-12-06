@@ -5,7 +5,7 @@ The production database is an Amazon RDS for PostgreSQL instance. It must not be
 - **SSM Session Manager port forwarding** (recommended): no inbound port on the EC2 instance, no SSH key, access controlled by IAM and logged in CloudTrail.
 - **SSH tunnel**: works with only an SSH key, but needs port 22 open on the EC2 instance.
 
-The repo has no infrastructure-as-code, so the AWS settings below are applied by hand in the console. Do them with **your admin credentials**, not the backend's access key.
+These AWS settings are not in Terraform yet (#153), so they are applied by hand in the console. Do them with **your admin credentials**, not the backend's access key.
 
 Placeholders used below:
 
