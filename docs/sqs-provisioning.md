@@ -1,6 +1,6 @@
 # SQS provisioning for the receipt pipeline
 
-The async receipt pipeline (see `docs/adr/0001-async-receipt-pipeline-sqs.md`) needs two work queues, each with a dead-letter queue (DLQ), per environment. The repo has no infrastructure-as-code, so they are created by hand in the AWS console with the settings below, using your own console user (not the backend's credentials).
+The async receipt pipeline (see `docs/adr/0001-async-receipt-pipeline-sqs.md`) needs two work queues, each with a dead-letter queue (DLQ), per environment. They are not in Terraform yet (#153), so they are created by hand in the AWS console with the settings below, using your own console user (not the backend's credentials).
 
 ## Naming convention
 

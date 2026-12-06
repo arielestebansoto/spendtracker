@@ -83,7 +83,7 @@ The details are in [How it works](docs/architecture.md).
 | Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS |
 | AWS | EC2, RDS, S3, SQS, Textract, Bedrock, CloudWatch, SNS, IAM |
 | Testing | JUnit 5, Testcontainers |
-| Delivery | Docker, GitHub Actions, GitHub Container Registry |
+| Delivery | Docker, GitHub Actions, GitHub Container Registry, Terraform |
 
 ## Key decisions
 
@@ -91,7 +91,7 @@ The details are in [How it works](docs/architecture.md).
 - **No transactional outbox.** A scheduled job fails any expense stuck for 5 minutes, and the user retries it. This is simpler than an outbox, at the cost of a rare manual retry.
 - **A recorded pipeline stage, so a redelivered message resumes interrupted work** instead of being dropped ([ADR 0002](docs/adr/0002-processing-stage-for-redelivery.md)).
 - **Polling instead of WebSockets.** A few seconds of latency is fine for this use case.
-- **Infrastructure set up by hand, with runbooks, instead of Terraform.** This was the simpler trade-off for a one-person project.
+- **Terraform, adopted step by step by importing what was created by hand** ([ADR 0003](docs/adr/0003-infrastructure-as-code-terraform.md)). Every pull request gets a `terraform plan` comment from a read-only role that CI assumes through GitHub OIDC, with no stored keys. In progress: the CI login and the dev IAM are in Terraform; the queues, buckets and production resources are still created by hand from runbooks ([what each root manages](docs/infrastructure.md#what-terraform-manages-today)).
 
 The reasoning behind each decision is in [How it works](docs/architecture.md#key-decisions-and-trade-offs).
 
