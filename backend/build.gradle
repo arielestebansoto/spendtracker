@@ -54,7 +54,7 @@ dependencies {
 	implementation 'io.awspring.cloud:spring-cloud-aws-starter-sqs'
 	// OpenAPI spec and Swagger UI, served only with the dev profile (see application-dev.yml).
 	// The 3.0.x line targets Spring Boot 4.0; 3.1+ targets Boot 4.1, so upgrade it together with Boot.
-	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.0.3'
+	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.1.1'
 }
 
 tasks.named('test') {
