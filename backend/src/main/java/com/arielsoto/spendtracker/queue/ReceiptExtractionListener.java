@@ -28,7 +28,7 @@ public class ReceiptExtractionListener {
     }
 
     @SqsListener(
-        id = "receipt-extraction",
+        id = NAME,
         value = "${app.sqs.receipt-extraction-queue-url}",
         maxConcurrentMessages = "1",
         maxMessagesPerPoll = "1",
