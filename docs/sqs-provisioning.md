@@ -66,7 +66,7 @@ The 14 days is longer than the work queue's 4 days on purpose: a message keeps i
 | Maximum receives | **3** |
 
 - **Maximum receives 3** is the redrive policy: after a message has been delivered 3 times without being deleted, SQS moves it to the DLQ. The worker marks the Spend `FAILED` on that last attempt. If the worker never sees that delivery (a receive from the console also counts, or the backend died on the last attempt), the stuck-Spend cleanup fails the Spend within about 6 minutes instead (#88).
-- **Receive message wait time 20** turns on long polling (20 s is the maximum). The poller waits for messages instead of hammering the API with empty responses. The poller should also request `WaitTimeSeconds=20` explicitly.
+- **Receive message wait time 20** turns on long polling (20 s is the maximum). The listeners wait for messages instead of hammering the API with empty responses. They also set `pollTimeoutSeconds = 20` on `@SqsListener` explicitly, because Spring Cloud AWS defaults to 10 s.
 - **Visibility timeout** must be longer than the slowest run of one stage: extraction is the S3 download plus Textract (a fallback strategy can mean a second Textract call), enrichment is one Bedrock call. Typical runs take seconds, so 120 s is comfortable. Do not make it much larger: a failed message is redelivered only after this time, and it bounds the stuck-Spend cleanup threshold (`STUCK_SPEND_THRESHOLD`, 5 min). Every claim, release and stage change refreshes the Spend's `statusChangedAt`, so a live Spend never goes longer than about one visibility timeout plus one stage (120 s + 60 s `CLAIM_LEASE`) without a change, plus any time its message waits behind others in the queue. The threshold must stay above that sum with room for a backlog; if you raise the visibility timeout, raise the threshold with it. Calls inside the workers have a client timeout (`apiCallTimeout`, retries included) so a hung call cannot outlive the message's invisibility: S3 10 s (`S3_API_CALL_TIMEOUT`), Textract 20 s per call (`TEXTRACT_API_CALL_TIMEOUT`), Bedrock 45 s (`BEDROCK_API_CALL_TIMEOUT`). The worst Extraction is 10 + 2 x 20 = 50 s and Enrichment is 45 s, both under the 60 s `CLAIM_LEASE` below and so under any visibility timeout above it. If you raise a client timeout, keep each stage's total under the lease.
 - Both visibility timeouts are also tied to `CLAIM_LEASE` (60 s) in `ReceiptProcessingService`: a redelivery can resume a Spend left in Extraction or Enrichment only once its lease expired, so keep the visibility timeout above the lease. If a timeout is lowered below 60 s, resuming an interrupted stage stops working.
 
@@ -77,7 +77,7 @@ The backend's principal (the `prod-spendtracker-ec2` role in prod, the `dev-spen
 | Permission | Why |
 | --- | --- |
 | `sqs:SendMessage` | publish to the extraction and enrichment queues |
-| `sqs:ReceiveMessage` | the pollers read messages |
+| `sqs:ReceiveMessage` | the listeners read messages |
 | `sqs:DeleteMessage` | remove a message once processed |
 | `sqs:ChangeMessageVisibility` | lets a worker adjust a message's visibility timeout if needed |
 | `sqs:GetQueueAttributes` | the SDK reads queue attributes |

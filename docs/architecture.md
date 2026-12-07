@@ -14,7 +14,7 @@ A Spend that fails ends up `FAILED` and stays visible, with its image, so the us
 ## Components
 
 - **nginx** terminates TLS (Let's Encrypt), applies per-IP rate limits and proxies to the two containers. Its config lives on the EC2 host; the reference copy is in [`nginx.md`](nginx.md).
-- **The backend** serves the REST API under `/api/v1` and also runs the SQS pollers and a scheduled cleanup job. There are no Lambdas: everything runs in one Spring Boot app.
+- **The backend** serves the REST API under `/api/v1` and also runs the SQS listeners ([ADR 0005](adr/0005-sqs-listener-for-the-receipt-queues.md)) and a scheduled cleanup job. There are no Lambdas: everything runs in one Spring Boot app.
 - **The queues** are `<env>-receipt-extraction` and `<env>-spend-enrichment`. After 3 failed deliveries a message moves to its DLQ, and a CloudWatch alarm on each DLQ emails the SNS alerts topic ([`sqs-provisioning.md`](sqs-provisioning.md), [`observability.md`](observability.md)).
 - **The database** is Amazon RDS for PostgreSQL. It is not reachable from the internet, only from the EC2 instance. Flyway manages the schema.
 - **The Bedrock model** is set by `BEDROCK_MODEL_ID`. Under Docker Compose it defaults to Amazon Nova Micro.
