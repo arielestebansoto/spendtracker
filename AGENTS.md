@@ -6,7 +6,7 @@ Monorepo: `backend/` (Spring Boot) + `frontend/` (Next.js) + Docker Compose orch
 
 ### Backend (`backend/`)
 
-- **Stack**: Java 21, Spring Boot 4.0.6, Gradle, JPA/Hibernate, PostgreSQL, Flyway, Lombok
+- **Stack**: Java 21, Spring Boot 4.1.3, Gradle, JPA/Hibernate, PostgreSQL, Flyway, Lombok
 - **API base**: `/api/v1/` — controllers in `src/main/java/com/arielsoto/spendtracker/`
 - **DB migrations**: `src/main/resources/db/migration/` (Flyway, V1/V2 pattern)
 - **DDL mode**: `validate` — never auto-modify schema; use Flyway migrations
