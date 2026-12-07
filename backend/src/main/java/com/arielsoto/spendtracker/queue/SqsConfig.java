@@ -28,22 +28,6 @@ class SqsConfig {
 
     @Bean
     @ConditionalOnProperty(prefix = "app.sqs", name = "polling-enabled", havingValue = "true")
-    SqsQueuePoller extractionPoller(
-        SqsClient sqsClient,
-        SqsProperties properties,
-        ReceiptProcessingService processingService
-    ) {
-        return new SqsQueuePoller(
-            "receipt-extraction",
-            sqsClient,
-            properties.receiptExtractionQueueUrl(),
-            properties.maxReceiveCount(),
-            (message, lastAttempt) -> processingService.processExtraction(message.spendId(), lastAttempt)
-        );
-    }
-
-    @Bean
-    @ConditionalOnProperty(prefix = "app.sqs", name = "polling-enabled", havingValue = "true")
     SqsQueuePoller enrichmentPoller(
         SqsClient sqsClient,
         SqsProperties properties,
