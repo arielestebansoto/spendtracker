@@ -47,6 +47,10 @@ app:
     logout-url: /api/v1/auth/logout
 
 spring:
+  cloud:
+    aws:
+      sqs:
+        enabled: false # like app.sqs.polling-enabled: tests never talk to SQS
   flyway:
     enabled: true
   jpa:

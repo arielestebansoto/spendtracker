@@ -32,7 +32,7 @@ flowchart LR
     subgraph ec2["EC2 host (Docker Compose)"]
         nginx["nginx<br/>TLS, rate limits"]
         frontend["Next.js frontend"]
-        backend["Spring Boot backend<br/>REST API + SQS pollers"]
+        backend["Spring Boot backend<br/>REST API + SQS listeners"]
     end
 
     oauth["Google / GitHub<br/>OAuth2"]

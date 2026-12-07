@@ -9,7 +9,7 @@ Receipt processing used to run S3 upload, Textract and Bedrock inside one HTTP r
 ## Considered Options
 
 - **Lambdas per stage**: rejected because it adds a new deployment unit for no gain at this volume.
-- **Spring Cloud AWS `@SqsListener`**: deferred to a later iteration. For now we use the AWS SDK v2 `sqs` module from the BOM already in use for S3, Textract and Bedrock.
+- **Spring Cloud AWS `@SqsListener`**: deferred at first, in favour of a hand-written poller on the AWS SDK v2 `sqs` module from the BOM already in use for S3, Textract and Bedrock. Adopted later: [ADR 0005](0005-sqs-listener-for-the-receipt-queues.md).
 - **Separate Bedrock calls for extracting source data and classifying**: rejected. One call does both, which halves cost and latency. The stages split at Textract/Bedrock, not at the source-data/enrichment boundary.
 - **Transactional outbox**: rejected as too heavy. If the backend dies between the DB write and the publish, the Spend is left with no message; a scheduled job marks Spends stuck in `PENDING`/`PROCESSING` for too long as `FAILED`, and the user retries.
 - **Push updates (WebSocket/SSE)**: rejected; polling is enough.
