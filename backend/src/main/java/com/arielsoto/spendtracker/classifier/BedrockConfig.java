@@ -1,5 +1,6 @@
 package com.arielsoto.spendtracker.classifier;
 
+import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -24,9 +25,8 @@ public class BedrockConfig {
 
     @Bean
     public BedrockClassificationService bedrockClassificationService(
-            BedrockRuntimeClient bedrockRuntimeClient,
-            BedrockProperties properties,
+            ChatClient.Builder chatClientBuilder,
             Environment environment) {
-        return new BedrockClassificationService(bedrockRuntimeClient, properties, environment);
+        return new BedrockClassificationService(chatClientBuilder, environment);
     }
 }

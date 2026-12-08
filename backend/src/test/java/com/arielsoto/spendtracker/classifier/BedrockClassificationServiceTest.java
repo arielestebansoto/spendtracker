@@ -1,10 +1,11 @@
 package com.arielsoto.spendtracker.classifier;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.entry;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import java.time.Duration;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -12,17 +13,22 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.metadata.ChatGenerationMetadata;
+import org.springframework.ai.chat.metadata.ChatResponseMetadata;
+import org.springframework.ai.chat.metadata.DefaultUsage;
+import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.model.Generation;
+import org.springframework.ai.chat.prompt.ChatOptions;
+import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.mock.env.MockEnvironment;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-
-import software.amazon.awssdk.core.SdkBytes;
-import software.amazon.awssdk.services.bedrockruntime.BedrockRuntimeClient;
-import software.amazon.awssdk.services.bedrockruntime.model.InvokeModelRequest;
-import software.amazon.awssdk.services.bedrockruntime.model.InvokeModelResponse;
 
 @ExtendWith(MockitoExtension.class)
 class BedrockClassificationServiceTest {
@@ -30,20 +36,60 @@ class BedrockClassificationServiceTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     @Mock
-    private BedrockRuntimeClient bedrockClient;
+    private ChatModel chatModel;
 
-    // Returns what the service parsed when the model answers with modelJson, wrapped like a Nova response.
-    private ClassifiedSpend classify(String modelJson) {
-        ObjectNode body = MAPPER.createObjectNode();
-        body.putObject("output").putObject("message").putArray("content").addObject().put("text", modelJson);
-        body.putObject("usage").put("inputTokens", 100).put("outputTokens", 20);
-        when(bedrockClient.invokeModel(any(InvokeModelRequest.class)))
-            .thenReturn(InvokeModelResponse.builder().body(SdkBytes.fromUtf8String(body.toString())).build());
+    // Classifies receiptText while the model answers with modelJson, using 100 input and 20 output tokens.
+    private ClassifiedSpendResult classifyResult(String receiptText, String modelJson) {
+        // ChatClient merges the model's default options into every request: a bare mock would return null.
+        when(chatModel.getOptions()).thenReturn(ChatOptions.builder().build());
+        Generation generation = new Generation(
+            new AssistantMessage(modelJson), ChatGenerationMetadata.builder().finishReason("end_turn").build()
+        );
+        ChatResponseMetadata metadata = ChatResponseMetadata.builder()
+            .id("request-1")
+            .usage(new DefaultUsage(100, 20))
+            .build();
+        when(chatModel.call(any(Prompt.class))).thenReturn(new ChatResponse(List.of(generation), metadata));
 
         BedrockClassificationService service = new BedrockClassificationService(
-            bedrockClient, new BedrockProperties("model", Duration.ofSeconds(45)), new MockEnvironment()
+            ChatClient.builder(chatModel), new MockEnvironment()
         );
-        return service.classify("receipt text", List.of(), List.of()).classified();
+        return service.classify(receiptText, List.of(), List.of());
+    }
+
+    // Returns what the service parsed when the model answers with modelJson.
+    private ClassifiedSpend classify(String modelJson) {
+        return classifyResult("receipt text", modelJson).classified();
+    }
+
+    @Test
+    void classify_readsTokensAndKeepsTheModelAnswerFromTheChatResponse() {
+        String modelJson = withAmount("40000.00");
+
+        ClassifiedSpendResult result = classifyResult("receipt text", modelJson);
+
+        assertThat(result.inputTokens()).isEqualTo(100);
+        assertThat(result.outputTokens()).isEqualTo(20);
+        assertThat(result.rawResponse()).containsExactly(
+            entry("text", modelJson),
+            entry("finishReason", "end_turn"),
+            entry("inputTokens", 100L),
+            entry("outputTokens", 20L),
+            entry("requestId", "request-1")
+        );
+    }
+
+    // The prompt is sent as is: with no params, ChatClient does not run it through its template engine,
+    // so braces in a Receipt cannot break the call.
+    @Test
+    void classify_sendsTheReceiptTextToTheModelUnchanged() {
+        String receiptText = "TOTAL {40.000,00} <IVA>";
+
+        classifyResult(receiptText, withAmount("40000.00"));
+
+        ArgumentCaptor<Prompt> prompt = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel).call(prompt.capture());
+        assertThat(prompt.getValue().getUserMessage().getText()).contains(receiptText);
     }
 
     private static String withAmount(String amountJson) {

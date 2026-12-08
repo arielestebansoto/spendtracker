@@ -59,6 +59,13 @@ spring:
               - openid
               - profile
               - email
+  ai:
+    bedrock:
+      converse:
+        chat:
+          model: ${BEDROCK_MODEL_ID:amazon.nova-micro-v1:0}
+          max-tokens: 2048
+          temperature: 0.0
 app:
   oauth2:
     default-success-url: ${OAUTH2_SUCCESS_URL}
@@ -103,7 +110,6 @@ app:
     # Delay between cleanup runs, measured from the end of the previous run.
     interval: ${STUCK_SPEND_CLEANUP_INTERVAL:PT1M}
   bedrock:
-    model-id: ${BEDROCK_MODEL_ID:amazon.titan-text-lite-v1}
     api-call-timeout: ${BEDROCK_API_CALL_TIMEOUT:PT45S}
   receipt-upload-limit:
     # Receipt uploads per user, counted from Spends with a Receipt (see ReceiptUploadRateLimiter).

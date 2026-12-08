@@ -2,23 +2,20 @@ package com.arielsoto.spendtracker.classifier;
 
 import com.arielsoto.spendtracker.category.Category;
 import com.arielsoto.spendtracker.classificationrule.ClassificationRule;
-import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.metadata.Usage;
+import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.core.env.Environment;
-import org.springframework.stereotype.Service;
-import software.amazon.awssdk.core.SdkBytes;
-import software.amazon.awssdk.services.bedrockruntime.BedrockRuntimeClient;
-import software.amazon.awssdk.services.bedrockruntime.model.InvokeModelRequest;
-import software.amazon.awssdk.services.bedrockruntime.model.InvokeModelResponse;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
@@ -33,16 +30,15 @@ public class BedrockClassificationService {
     // that fits neither reading, such as 4000.000, is not guessed.
     private static final Pattern TEXT_AMOUNT = Pattern.compile("(\\d{1,3}(?:[.,]\\d{3})+|\\d+)(?:[.,](\\d{1,2}))?");
 
-    private final BedrockRuntimeClient bedrockClient;
-    private final BedrockProperties properties;
+    private final ChatClient chatClient;
     private final ObjectMapper objectMapper;
     private final Environment environment;
 
-    public BedrockClassificationService(BedrockRuntimeClient bedrockClient,
-                                      BedrockProperties properties,
-                                      Environment environment) {
-        this.bedrockClient = bedrockClient;
-        this.properties = properties;
+    public BedrockClassificationService(
+        ChatClient.Builder chatClienBuilder,
+        Environment environment
+    ) {
+        this.chatClient = chatClienBuilder.build();
         this.environment = environment;
         this.objectMapper = new ObjectMapper();
     }
@@ -62,73 +58,42 @@ public class BedrockClassificationService {
     private ClassifiedSpendResult invoke(String prompt) {
         try {
             if (isDev()) {
-                log.debug("bedrock_request_prompt modelId={}\n{}", properties.modelId(), prompt);
+                log.debug("bedrock_request_prompt prompt={}", prompt);
             }
 
-            BedrockRequest novaRequest = new BedrockRequest(
-                List.of(new BedrockRequest.Message("user",
-                    List.of(new BedrockRequest.ContentBlock(prompt)))),
-                new BedrockRequest.InferenceConfig(2048, 0.0)
-            );
+            ChatResponse response = chatClient.prompt()
+                .user(prompt)
+                .call()
+                .chatResponse();
+            
+            String responseText = response.getResult().getOutput().getText();
 
-            String requestBody = objectMapper.writeValueAsString(novaRequest);
-
-            InvokeModelRequest request = InvokeModelRequest.builder()
-                .modelId(properties.modelId())
-                .contentType("application/json")
-                .accept("application/json")
-                .body(SdkBytes.fromUtf8String(requestBody))
-                .build();
-
-            InvokeModelResponse response = bedrockClient.invokeModel(request);
-            String responseText = response.body().asUtf8String();
+            Usage usage = response.getMetadata().getUsage();
+            long inputTokens = usage.getPromptTokens() != null ? usage.getPromptTokens() : 0;
+            long outputTokens = usage.getCompletionTokens() != null ? usage.getCompletionTokens() : 0;
 
             if (isDev()) {
                 log.debug("bedrock_response_raw\n{}", responseText);
             }
 
-            ClassifiedSpendResult result = parseResponse(responseText);
-            ClassifiedSpend classified = result.classified();
+            ClassifiedSpend classifiedSpend = parseClassificationJson(responseText);
 
             if (isDev()) {
                 log.debug("bedrock_parsed_result amount={} category={} description={} date={} items={} inputTokens={} outputTokens={}",
-                    classified.amount(), classified.category(), classified.description(), classified.date(), classified.items(),
-                    result.inputTokens(), result.outputTokens());
+                    classifiedSpend.amount(), classifiedSpend.category(), classifiedSpend.description(), classifiedSpend.date(), classifiedSpend.items(),
+                    inputTokens, outputTokens);
             }
 
-            return result;
+            Map<String, Object> rawResponse = new LinkedHashMap<>();
+            rawResponse.put("text", responseText);
+            rawResponse.put("finishReason", response.getResult().getMetadata().getFinishReason());
+            rawResponse.put("inputTokens", inputTokens);
+            rawResponse.put("outputTokens", outputTokens);
+            rawResponse.put("requestId", response.getMetadata().getId());
+
+            return new ClassifiedSpendResult(classifiedSpend, inputTokens, outputTokens, rawResponse);
         } catch (Exception e) {
             log.error("Bedrock classification failed", e);
-            return new ClassifiedSpendResult(new ClassifiedSpend(null, null, null, null, List.of()), 0, 0, null);
-        }
-    }
-
-    private ClassifiedSpendResult parseResponse(String responseText) {
-        try {
-            JsonNode root = objectMapper.readTree(responseText);
-            Map<String, Object> rawResponse = objectMapper.convertValue(root, new TypeReference<>() {});
-
-            long inputTokens = 0;
-            long outputTokens = 0;
-            if (root.has("usage")) {
-                JsonNode usage = root.get("usage");
-                inputTokens = usage.has("inputTokens") ? usage.get("inputTokens").asLong() : 0;
-                outputTokens = usage.has("outputTokens") ? usage.get("outputTokens").asLong() : 0;
-            }
-
-            JsonNode output = root.get("output");
-
-            if (output != null && output.has("message")) {
-                JsonNode content = output.get("message").get("content");
-                if (content.isArray() && !content.isEmpty()) {
-                    String text = content.get(0).get("text").asText();
-                    return new ClassifiedSpendResult(parseClassificationJson(text), inputTokens, outputTokens, rawResponse);
-                }
-            }
-
-            return new ClassifiedSpendResult(parseClassificationJson(responseText), inputTokens, outputTokens, rawResponse);
-        } catch (Exception e) {
-            log.error("Failed to parse Bedrock response", e);
             return new ClassifiedSpendResult(new ClassifiedSpend(null, null, null, null, List.of()), 0, 0, null);
         }
     }
