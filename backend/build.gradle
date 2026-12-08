@@ -49,7 +49,6 @@ dependencies {
 	implementation 'software.amazon.awssdk:s3'
 	implementation 'software.amazon.awssdk:sqs'
 	implementation 'software.amazon.awssdk:textract'
-	implementation 'software.amazon.awssdk:bedrockruntime'
 	implementation 'software.amazon.awssdk:costexplorer'
 	implementation 'io.awspring.cloud:spring-cloud-aws-starter-sqs'
 	// Spring AI BOM: it manages only the org.springframework.ai modules, so the AWS SDK keeps the version set above.
