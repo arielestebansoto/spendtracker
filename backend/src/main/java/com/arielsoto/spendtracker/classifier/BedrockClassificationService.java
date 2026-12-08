@@ -35,10 +35,10 @@ public class BedrockClassificationService {
     private final Environment environment;
 
     public BedrockClassificationService(
-        ChatClient.Builder chatClienBuilder,
+        ChatClient.Builder chatClientBuilder,
         Environment environment
     ) {
-        this.chatClient = chatClienBuilder.build();
+        this.chatClient = chatClientBuilder.build();
         this.environment = environment;
         this.objectMapper = new ObjectMapper();
     }
@@ -65,7 +65,7 @@ public class BedrockClassificationService {
                 .user(prompt)
                 .call()
                 .chatResponse();
-            
+
             String responseText = response.getResult().getOutput().getText();
 
             Usage usage = response.getMetadata().getUsage();
@@ -73,7 +73,7 @@ public class BedrockClassificationService {
             long outputTokens = usage.getCompletionTokens() != null ? usage.getCompletionTokens() : 0;
 
             if (isDev()) {
-                log.debug("bedrock_response_raw\n{}", responseText);
+                log.debug("bedrock_response_text\n{}", responseText);
             }
 
             ClassifiedSpend classifiedSpend = parseClassificationJson(responseText);
