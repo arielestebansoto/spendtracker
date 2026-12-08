@@ -51,6 +51,10 @@ spring:
     aws:
       sqs:
         enabled: false # like app.sqs.polling-enabled: tests never talk to SQS
+  ai:
+    model:
+      # No Spring AI ChatModel: tests never talk to Bedrock, and its auto-configuration needs an AWS region at startup.
+      chat: none
   flyway:
     enabled: true
   jpa:

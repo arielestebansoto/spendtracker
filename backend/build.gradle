@@ -52,6 +52,11 @@ dependencies {
 	implementation 'software.amazon.awssdk:bedrockruntime'
 	implementation 'software.amazon.awssdk:costexplorer'
 	implementation 'io.awspring.cloud:spring-cloud-aws-starter-sqs'
+	// Spring AI BOM: it manages only the org.springframework.ai modules, so the AWS SDK keeps the version set above.
+	// The 2.0.x line targets Spring Boot 4.1; 2.1+ targets Boot 4.2, so upgrade it together with Boot.
+	implementation platform('org.springframework.ai:spring-ai-bom:2.0.3')
+	// Spike (#158): ChatModel and ChatClient on Bedrock's Converse API.
+	implementation 'org.springframework.ai:spring-ai-starter-model-bedrock-converse'
 	// OpenAPI spec and Swagger UI, served only with the dev profile (see application-dev.yml).
 	// The 3.0.x line targets Spring Boot 4.0; 3.1+ targets Boot 4.1, so upgrade it together with Boot.
 	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.1.1'
