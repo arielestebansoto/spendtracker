@@ -3,17 +3,15 @@ package com.arielsoto.spendtracker.classifier;
 import com.arielsoto.spendtracker.category.Category;
 import com.arielsoto.spendtracker.classificationrule.ClassificationRule;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.metadata.Usage;
 import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.converter.BeanOutputConverter;
 import org.springframework.core.env.Environment;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -29,9 +27,9 @@ public class BedrockClassificationService {
     // the last separator are the decimals. 40000.00, 40.000,00, 40,000.00 and 40.000 all read; a format
     // that fits neither reading, such as 4000.000, is not guessed.
     private static final Pattern TEXT_AMOUNT = Pattern.compile("(\\d{1,3}(?:[.,]\\d{3})+|\\d+)(?:[.,](\\d{1,2}))?");
+    private static final BeanOutputConverter<ClassifiedSpend> SPEND_FORMAT = new BeanOutputConverter<>(ClassifiedSpend.class);
 
     private final ChatClient chatClient;
-    private final ObjectMapper objectMapper;
     private final Environment environment;
 
     public BedrockClassificationService(
@@ -40,7 +38,6 @@ public class BedrockClassificationService {
     ) {
         this.chatClient = chatClientBuilder.build();
         this.environment = environment;
-        this.objectMapper = new ObjectMapper();
     }
 
     private boolean isDev() {
@@ -57,12 +54,14 @@ public class BedrockClassificationService {
 
     private ClassifiedSpendResult invoke(String prompt) {
         try {
+            String userText = prompt + System.lineSeparator() + SPEND_FORMAT.getFormat();
+
             if (isDev()) {
-                log.debug("bedrock_request_prompt prompt={}", prompt);
+                log.debug("bedrock_request_prompt prompt={}", userText);
             }
 
             ChatResponse response = chatClient.prompt()
-                .user(prompt)
+                .user(userText)
                 .call()
                 .chatResponse();
 
@@ -76,7 +75,7 @@ public class BedrockClassificationService {
                 log.debug("bedrock_response_text\n{}", responseText);
             }
 
-            ClassifiedSpend classifiedSpend = parseClassificationJson(responseText);
+            ClassifiedSpend classifiedSpend = toClassifiedSpend(responseText);
 
             if (isDev()) {
                 log.debug("bedrock_parsed_result amount={} category={} description={} date={} items={} inputTokens={} outputTokens={}",
@@ -98,48 +97,11 @@ public class BedrockClassificationService {
         }
     }
 
-    private ClassifiedSpend parseClassificationJson(String json) {
+    private ClassifiedSpend toClassifiedSpend(String text) {
         try {
-            JsonNode root;
-            try {
-                root = objectMapper.readTree(json);
-            } catch (Exception e) {
-                int start = json.indexOf('{');
-                int end = json.lastIndexOf('}');
-                if (start == -1 || end == -1 || end <= start) {
-                    log.error("No JSON object found in response: {}", json);
-                    return new ClassifiedSpend(null, null, null, null, List.of());
-                }
-                root = objectMapper.readTree(json.substring(start, end + 1));
-            }
-
-            BigDecimal amount = readAmount(root.get("amount"));
-
-            String category = root.has("category") && !root.get("category").isNull()
-                ? root.get("category").asText() : null;
-
-            String description = root.has("description") && !root.get("description").isNull()
-                ? root.get("description").asText() : null;
-
-            LocalDate date = root.has("date") && !root.get("date").isNull()
-                ? LocalDate.parse(root.get("date").asText()) : null;
-
-            List<ClassifiedSpend.ClassifiedItem> items = new ArrayList<>();
-            if (root.has("items") && root.get("items").isArray()) {
-                for (JsonNode itemNode : root.get("items")) {
-                    BigDecimal itemAmount = readAmount(itemNode.get("amount"));
-                    if (itemAmount == null) {
-                        // An item without an amount cannot be saved, and must not cost the Spend its total.
-                        log.warn("bedrock_item_skipped reason=no_readable_amount");
-                        continue;
-                    }
-                    items.add(new ClassifiedSpend.ClassifiedItem(itemNode.get("description").asText(), itemAmount));
-                }
-            }
-
-            return new ClassifiedSpend(amount, category, description, date, items);
-        } catch (Exception e) {
-            log.error("Failed to parse classification JSON", e);
+            return SPEND_FORMAT.convert(text);
+        } catch (RuntimeException e) {
+            log.error("bedrock_answer_unparseable", e);
             return new ClassifiedSpend(null, null, null, null, List.of());
         }
     }
