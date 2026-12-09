@@ -4,8 +4,10 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
+import tools.jackson.databind.annotation.JsonDeserialize;
+
 public record ClassifiedSpend(
-    BigDecimal amount,
+    @JsonDeserialize(using = AmountDeserializer.class) BigDecimal amount,
     String category,
     String description,
     LocalDate date,
@@ -13,6 +15,6 @@ public record ClassifiedSpend(
 ) {
     public record ClassifiedItem(
         String description,
-        BigDecimal amount
+        @JsonDeserialize(using = AmountDeserializer.class) BigDecimal amount
     ) {}
 }

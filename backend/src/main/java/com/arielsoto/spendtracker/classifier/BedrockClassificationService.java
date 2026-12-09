@@ -1,8 +1,11 @@
 package com.arielsoto.spendtracker.classifier;
 
-import com.arielsoto.spendtracker.category.Category;
-import com.arielsoto.spendtracker.classificationrule.ClassificationRule;
-import com.fasterxml.jackson.databind.JsonNode;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
@@ -11,22 +14,13 @@ import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.converter.BeanOutputConverter;
 import org.springframework.core.env.Environment;
 
-import java.math.BigDecimal;
-import java.util.Arrays;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import com.arielsoto.spendtracker.category.Category;
+import com.arielsoto.spendtracker.classificationrule.ClassificationRule;
 
 public class BedrockClassificationService {
 
     private static final Logger log = LoggerFactory.getLogger(BedrockClassificationService.class);
 
-    // An amount written as text: digits grouped by 3 with '.' or ',' are thousands, and 1 or 2 digits after
-    // the last separator are the decimals. 40000.00, 40.000,00, 40,000.00 and 40.000 all read; a format
-    // that fits neither reading, such as 4000.000, is not guessed.
-    private static final Pattern TEXT_AMOUNT = Pattern.compile("(\\d{1,3}(?:[.,]\\d{3})+|\\d+)(?:[.,](\\d{1,2}))?");
     private static final BeanOutputConverter<ClassifiedSpend> SPEND_FORMAT = new BeanOutputConverter<>(ClassifiedSpend.class);
 
     private final ChatClient chatClient;
@@ -99,31 +93,26 @@ public class BedrockClassificationService {
 
     private ClassifiedSpend toClassifiedSpend(String text) {
         try {
-            return SPEND_FORMAT.convert(text);
+            return withReadableItems(SPEND_FORMAT.convert(text));
         } catch (RuntimeException e) {
             log.error("bedrock_answer_unparseable", e);
             return new ClassifiedSpend(null, null, null, null, List.of());
         }
     }
 
-    /**
-     * Reads an amount the model returned as a number or, despite the prompt, as text such as "$40.000,00".
-     * Returns null for a missing amount or for text that is not clearly one, so a wrong amount is never saved.
-     */
-    private BigDecimal readAmount(JsonNode node) {
-        if (node == null || node.isNull()) {
-            return null;
+    private ClassifiedSpend withReadableItems(ClassifiedSpend spend) {
+        List<ClassifiedSpend.ClassifiedItem> kept = new ArrayList<>();
+
+        if (spend.items() != null) {
+            for (ClassifiedSpend.ClassifiedItem item : spend.items()) {
+                if (item.amount() == null) {
+                    log.warn("bedrock_item_skipped reason=no_readable_amount");
+                    continue;
+                }
+                kept.add(item);
+            }
         }
-        if (node.isNumber()) {
-            return node.decimalValue();
-        }
-        Matcher matcher = TEXT_AMOUNT.matcher(node.asText().replace("$", "").replaceAll("\\s", ""));
-        if (!matcher.matches()) {
-            log.warn("bedrock_amount_unreadable value={}", node.asText());
-            return null;
-        }
-        String integerPart = matcher.group(1).replaceAll("[.,]", "");
-        String decimals = matcher.group(2);
-        return new BigDecimal(decimals == null ? integerPart : integerPart + "." + decimals);
+
+        return new ClassifiedSpend(spend.amount(), spend.category(), spend.description(), spend.date(), kept);
     }
 }
