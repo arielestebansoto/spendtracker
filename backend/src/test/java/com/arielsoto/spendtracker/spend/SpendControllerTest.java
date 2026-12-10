@@ -38,7 +38,6 @@ import com.arielsoto.spendtracker.receipt.ReceiptValidationException;
 import com.arielsoto.spendtracker.receipt.SpendNotRetryableException;
 import com.arielsoto.spendtracker.security.AuthenticatedUserService;
 import com.arielsoto.spendtracker.spend.dto.DashboardSummaryResponse;
-import com.arielsoto.spendtracker.spend.dto.SpendDetailResponse;
 import com.arielsoto.spendtracker.user.UserApp;
 import com.arielsoto.spendtracker.web.ApiExceptionHandler;
 
@@ -204,31 +203,6 @@ class SpendControllerTest {
     }
 
     @Test
-    void reclassifyReturnsTheSpendNowProcessing() throws Exception {
-        UUID spendId = UUID.randomUUID();
-        when(spendService.reclassify(spendId, user.getId())).thenReturn(new SpendDetailResponse(
-            spendId, UUID.randomUUID(), "Comida", "Lunch", BigDecimal.TEN, LocalDate.now(),
-            null, null, "/api/v1/spends/" + spendId + "/receipt", SpendStatus.PROCESSING, null, false
-        ));
-
-        mockMvc.perform(post("/api/v1/spends/{id}/reclassify", spendId))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.id").value(spendId.toString()))
-            .andExpect(jsonPath("$.status").value("PROCESSING"));
-    }
-
-    @Test
-    void reclassifyReturns409WhenTheSpendIsInProgress() throws Exception {
-        UUID spendId = UUID.randomUUID();
-        when(spendService.reclassify(spendId, user.getId()))
-            .thenThrow(new SpendInProgressException());
-
-        mockMvc.perform(post("/api/v1/spends/{id}/reclassify", spendId))
-            .andExpect(status().isConflict())
-            .andExpect(jsonPath("$.detail").value("The spend is being processed and cannot be changed yet"));
-    }
-
-    @Test
     void updateReturns409WhenTheSpendIsInProgress() throws Exception {
         UUID spendId = UUID.randomUUID();
         when(spendService.update(any(), any(), any()))
@@ -237,17 +211,8 @@ class SpendControllerTest {
         mockMvc.perform(put("/api/v1/spends/{id}", spendId)
                 .contentType("application/json")
                 .content("{\"description\":\"x\",\"amount\":10,\"spendDate\":\"2026-10-01\"}"))
-            .andExpect(status().isConflict());
-    }
-
-    @Test
-    void reclassifyReturns400WhenTheSpendHasNoReceipt() throws Exception {
-        UUID spendId = UUID.randomUUID();
-        when(spendService.reclassify(spendId, user.getId())).thenThrow(new SpendWithoutReceiptException());
-
-        mockMvc.perform(post("/api/v1/spends/{id}/reclassify", spendId))
-            .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.detail").value("Only a spend with a receipt can be reclassified"));
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.detail").value("The spend is being processed and cannot be changed yet"));
     }
 
     @Test

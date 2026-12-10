@@ -16,7 +16,6 @@ import org.springframework.stereotype.Service;
 
 import com.arielsoto.spendtracker.category.Category;
 import com.arielsoto.spendtracker.category.CategoryRepository;
-import com.arielsoto.spendtracker.queue.ReceiptQueuePublisher;
 import com.arielsoto.spendtracker.spend.dto.CreateSpendRequest;
 import com.arielsoto.spendtracker.spend.dto.CreateSpendResponse;
 import com.arielsoto.spendtracker.spend.dto.DashboardSummaryResponse;
@@ -36,7 +35,6 @@ public class SpendService {
     private final SpendRepository spendRepository;
     private final CategoryRepository categoryRepository;
     private final SpendReceiptStorageService storageService;
-    private final ReceiptQueuePublisher queuePublisher;
     private final Clock clock;
 
     public SpendDetailResponse findByIdAndUserId(
@@ -138,39 +136,6 @@ public class SpendService {
         return toDetailResponse(spend);
     }
 
-    /**
-     * Reclassify: recalculates only the Category of a Spend with a Receipt. The Spend goes back to
-     * PROCESSING until the category-only Enrichment finishes, which locks it against edits so the
-     * background result cannot overwrite them.
-     */
-    public SpendDetailResponse reclassify(UUID id, UUID userId) {
-        Spend spend = spendRepository
-            .findByIdAndUserId(id, userId)
-            .orElseThrow(SpendNotFoundException::new);
-
-        if (spend.getReceiptKey() == null) {
-            throw new SpendWithoutReceiptException();
-        }
-        rejectIfInProgress(spend);
-        if (spend.getStatus() == SpendStatus.FAILED || !spend.isEnriched()) {
-            throw new SpendNotReclassifiableException();
-        }
-
-        spend.setStatus(SpendStatus.PROCESSING);
-        spend.setProcessingStage(ProcessingStage.ENRICHMENT);
-        spend.setClaimToken(null);
-        spendRepository.save(spend);
-        try {
-            queuePublisher.publishForCategoryOnlyEnrichment(spend.getId());
-        } catch (RuntimeException e) {
-            spend.setStatus(SpendStatus.PROCESSED);
-            spendRepository.save(spend);
-            throw e;
-        }
-
-        return toDetailResponse(spend);
-    }
-
     @Transactional
     public void delete(
         UUID id,
@@ -245,14 +210,8 @@ public class SpendService {
             spend.getUpdatedAt(),
             spend.receiptUrl(),
             spend.getStatus(),
-            spend.getFailureReason(),
-            isReclassifiable(spend)
+            spend.getFailureReason()
         );
-    }
-
-    // The same conditions reclassify() checks, so the frontend can offer Reclassify only when it would work.
-    private boolean isReclassifiable(Spend spend) {
-        return spend.getReceiptKey() != null && spend.getStatus() == SpendStatus.PROCESSED && spend.isEnriched();
     }
 
     private SpendListItemResponse toListItemResponse(Spend spend) {

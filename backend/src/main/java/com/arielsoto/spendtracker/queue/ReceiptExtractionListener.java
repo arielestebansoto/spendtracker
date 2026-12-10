@@ -1,5 +1,7 @@
 package com.arielsoto.spendtracker.queue;
 
+import java.util.UUID;
+
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.messaging.handler.annotation.Header;
 import org.springframework.stereotype.Component;
@@ -39,15 +41,15 @@ public class ReceiptExtractionListener {
         @Header(SqsHeaders.SQS_RAW_MESSAGE_ID_HEADER) String messageId,
         @Header(SqsHeaders.MessageSystemAttributes.SQS_APPROXIMATE_RECEIVE_COUNT) int receiveCount
     ) {
-        SpendMessage spendMessage;
+        UUID spendId;
 
         try {
-            spendMessage = SpendMessage.parse(body);
+            spendId = UUID.fromString(body);
         } catch (IllegalArgumentException e) {
             log.warn("sqs_message_malformed name={} messageId={}", NAME, messageId);
             return;
         }
 
-        receiptProcessingService.processExtraction(spendMessage.spendId(), receiveCount >= this.maxReceiveCount);
+        receiptProcessingService.processExtraction(spendId, receiveCount >= this.maxReceiveCount);
     }
 }

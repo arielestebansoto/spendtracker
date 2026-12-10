@@ -105,14 +105,6 @@ public class Spend {
         }
     }
 
-    /**
-     * Whether the Spend's data came from Enrichment. Full Enrichment sets classifiedAt and Extraction clears
-     * it, so it is false while a Receipt is read again, and for a FAILED Spend the user completed by hand.
-     */
-    public boolean isEnriched() {
-        return receiptMetadata != null && receiptMetadata.getClassifiedAt() != null;
-    }
-
     public String receiptUrl() {
         String receiptUrl = null;
 

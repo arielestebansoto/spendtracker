@@ -45,7 +45,6 @@ import com.arielsoto.spendtracker.classifier.ClassifiedSpend;
 import com.arielsoto.spendtracker.classifier.ClassifiedSpendResult;
 import com.arielsoto.spendtracker.ocr.OcrResult;
 import com.arielsoto.spendtracker.queue.ReceiptQueuePublisher;
-import com.arielsoto.spendtracker.queue.SpendMessage;
 import com.arielsoto.spendtracker.spend.FailureReason;
 import com.arielsoto.spendtracker.spend.ProcessingStage;
 import com.arielsoto.spendtracker.spend.Spend;
@@ -395,6 +394,12 @@ class ReceiptProcessingServiceTest {
         return spend;
     }
 
+    private void inEnrichmentStageIfProcessing(Spend spend) {
+        if (spend.getStatus() == SpendStatus.PROCESSING) {
+            spend.setProcessingStage(ProcessingStage.ENRICHMENT);
+        }
+    }
+
     private ClassifiedSpendResult classification(String category, LocalDate date) {
         ClassifiedSpend classified = new ClassifiedSpend(
             new BigDecimal("10.50"),
@@ -639,17 +644,6 @@ class ReceiptProcessingServiceTest {
     }
 
     @Test
-    void categoryOnly_dropsTheMessageWhenAnotherWorkerClaimedTheSpendFirst() {
-        Spend spend = spendBeingReclassified(SpendStatus.PROCESSING);
-        when(spendRepository.claimForEnrichment(eq(spend.getId()), any(), any(), any())).thenReturn(0);
-
-        service.processCategoryOnlyEnrichment(spend.getId(), false);
-
-        verifyNoInteractions(enrichmentService);
-        verify(spendRepository, never()).save(any());
-    }
-
-    @Test
     void extraction_whenPublishingToEnrichmentFailsRethrowsWithoutReleasingTheSpend() {
         Spend spend = spendIn(SpendStatus.PENDING);
         when(extractionService.extract(user, spend.getId(), IMAGE, "image/jpeg")).thenReturn(ocr("TOTAL 10"));
@@ -734,218 +728,5 @@ class ReceiptProcessingServiceTest {
         service.processExtraction(spend.getId(), false);
 
         verify(queuePublisher).publishForEnrichment(spend.getId());
-    }
-
-    // ---- category-only enrichment (Reclassify) ----
-
-    private static final LocalDate USER_DATE = LocalDate.of(2026, 3, 9);
-    private static final LocalDateTime USER_EDITED_AT = LocalDateTime.of(2026, 3, 9, 18, 0);
-
-    // A processed Spend the user has corrected, locked in PROCESSING while the reclassification runs.
-    private Spend spendBeingReclassified(SpendStatus status) {
-        Spend spend = spendIn(status);
-        spend.setCategory(comida);
-        spend.setDescription("Edited by the user");
-        spend.setAmount(new BigDecimal("25.00"));
-        spend.setSpendDate(USER_DATE);
-        spend.setUpdatedAt(USER_EDITED_AT);
-        spend.getItems().add(SpendItem.builder().spend(spend).description("Milk").amount(new BigDecimal("4.50")).position(0).build());
-        spend.setReceiptMetadata(ReceiptMetadata.builder()
-            .spend(spend).rawOcrText("TOTAL 10").rawResponse(Map.of("output", "original"))
-            .classifiedAt(LocalDateTime.of(2026, 3, 1, 10, 0)).build());
-        inEnrichmentStageIfProcessing(spend);
-        return spend;
-    }
-
-    private void inEnrichmentStageIfProcessing(Spend spend) {
-        if (spend.getStatus() == SpendStatus.PROCESSING) {
-            spend.setProcessingStage(ProcessingStage.ENRICHMENT);
-        }
-    }
-
-    @Test
-    void categoryOnly_updatesJustTheCategoryFromTheCurrentDescriptionItemsAndRawText() {
-        Spend spend = spendBeingReclassified(SpendStatus.PROCESSING);
-        Category transporte = Category.builder().id(UUID.randomUUID()).name("Transporte").build();
-        when(categoryRepository.findByName("Transporte")).thenReturn(Optional.of(transporte));
-        when(enrichmentService.reclassify(user, "Edited by the user", spend.getItems(), "TOTAL 10"))
-            .thenReturn("Transporte");
-
-        service.processCategoryOnlyEnrichment(spend.getId(), false);
-
-        assertEquals(SpendStatus.PROCESSED, spend.getStatus());
-        assertEquals(transporte, spend.getCategory());
-        assertEquals(new BigDecimal("25.00"), spend.getAmount());
-        assertEquals("Edited by the user", spend.getDescription());
-        assertEquals(USER_DATE, spend.getSpendDate());
-        assertEquals(List.of("Milk"), spend.getItems().stream().map(SpendItem::getDescription).toList());
-        assertEquals(Map.of("output", "original"), spend.getReceiptMetadata().getRawResponse());
-        assertEquals(NOW, spend.getReceiptMetadata().getClassifiedAt());
-        assertEquals(NOW, spend.getUpdatedAt());
-        verify(enrichmentService, never()).enrich(any(), any());
-        verify(spendRepository).save(spend);
-    }
-
-    @Test
-    void categoryOnly_fallsBackToUncategorizedWhenTheModelReturnsAnUnknownCategory() {
-        Spend spend = spendBeingReclassified(SpendStatus.PROCESSING);
-        when(categoryRepository.findByName("Invented")).thenReturn(Optional.empty());
-        when(categoryRepository.findByName("Uncategorized")).thenReturn(Optional.of(uncategorized));
-        when(enrichmentService.reclassify(any(), any(), any(), any())).thenReturn("Invented");
-
-        service.processCategoryOnlyEnrichment(spend.getId(), false);
-
-        assertEquals(uncategorized, spend.getCategory());
-        assertEquals(SpendStatus.PROCESSED, spend.getStatus());
-    }
-
-    @Test
-    void categoryOnly_dropsMessageForMissingSpend() {
-        UUID missing = UUID.randomUUID();
-        when(spendRepository.findWithUserById(missing)).thenReturn(Optional.empty());
-
-        service.processCategoryOnlyEnrichment(missing, false);
-
-        verifyNoInteractions(enrichmentService);
-        verify(spendRepository, never()).save(any());
-    }
-
-    @ParameterizedTest
-    @EnumSource(value = SpendStatus.class, names = {"PENDING", "PROCESSED", "FAILED"})
-    void categoryOnly_dropsDuplicateOrStaleMessageWithoutSideEffects(SpendStatus status) {
-        Spend spend = spendBeingReclassified(status);
-
-        service.processCategoryOnlyEnrichment(spend.getId(), false);
-
-        assertEquals(status, spend.getStatus());
-        assertEquals(comida, spend.getCategory());
-        verifyNoInteractions(enrichmentService);
-        verify(spendRepository, never()).save(any());
-    }
-
-    @Test
-    void enrichment_dropsStaleDuplicateWhenTheSpendIsAlreadyEnrichedAndBeingReclassified() {
-        Spend spend = spendBeingReclassified(SpendStatus.PROCESSING);
-
-        service.processEnrichment(spend.getId(), false);
-
-        assertEquals(SpendStatus.PROCESSING, spend.getStatus());
-        assertEquals(new BigDecimal("25.00"), spend.getAmount());
-        assertEquals("Edited by the user", spend.getDescription());
-        assertEquals(List.of("Milk"), spend.getItems().stream().map(SpendItem::getDescription).toList());
-        verifyNoInteractions(enrichmentService);
-        verify(spendRepository, never()).save(any());
-    }
-
-    @Test
-    void categoryOnly_dropsStaleMessageWhileARetriedSpendAwaitsFullEnrichment() {
-        Spend spend = spendAwaitingEnrichment(SpendStatus.PROCESSING);
-
-        service.processCategoryOnlyEnrichment(spend.getId(), false);
-
-        assertEquals(SpendStatus.PROCESSING, spend.getStatus());
-        assertEquals(uncategorized, spend.getCategory());
-        verifyNoInteractions(enrichmentService);
-        verify(spendRepository, never()).save(any());
-    }
-
-    @Test
-    void retriedSpendThatWasEnrichedBeforeIsEnrichedAgainInFull() {
-        Spend spend = spendBeingReclassified(SpendStatus.FAILED);
-        when(spendRepository.findByIdAndUserId(spend.getId(), user.getId())).thenReturn(Optional.of(spend));
-        when(receiptMetadataRepository.findBySpendId(spend.getId())).thenReturn(Optional.of(spend.getReceiptMetadata()));
-        when(extractionService.extract(user, spend.getId(), IMAGE, "image/jpeg")).thenReturn(ocr("TOTAL 10"));
-        when(categoryRepository.findByName("Comida")).thenReturn(Optional.of(comida));
-        when(enrichmentService.enrich(user, "TOTAL 10")).thenReturn(classification("Comida", null));
-
-        service.retry(user, spend.getId());
-        service.processExtraction(spend.getId(), false);
-        // The repository is a mock, so move the Spend to Enrichment as the stage change would.
-        spend.setStatus(SpendStatus.PROCESSING);
-        spend.setProcessingStage(ProcessingStage.ENRICHMENT);
-        service.processEnrichment(spend.getId(), false);
-
-        assertEquals(SpendStatus.PROCESSED, spend.getStatus());
-        assertEquals(new BigDecimal("10.50"), spend.getAmount());
-        assertEquals("Supermarket", spend.getDescription());
-    }
-
-    @Test
-    void categoryOnly_failureBeforeLastAttemptLeavesSpendProcessingSoRedeliveryRetries() {
-        Spend spend = spendBeingReclassified(SpendStatus.PROCESSING);
-        when(enrichmentService.reclassify(any(), any(), any(), any()))
-            .thenThrow(new ReceiptProcessingException("no category"));
-
-        assertThrows(ReceiptProcessingException.class, () -> service.processCategoryOnlyEnrichment(spend.getId(), false));
-
-        assertEquals(SpendStatus.PROCESSING, spend.getStatus());
-        assertEquals(comida, spend.getCategory());
-    }
-
-    @Test
-    void categoryOnly_failureOnLastAttemptRestoresProcessedAndKeepsTheUsersData() {
-        Spend spend = spendBeingReclassified(SpendStatus.PROCESSING);
-        when(enrichmentService.reclassify(any(), any(), any(), any()))
-            .thenThrow(new ReceiptProcessingException("no category"));
-
-        assertThrows(ReceiptProcessingException.class, () -> service.processCategoryOnlyEnrichment(spend.getId(), true));
-
-        assertEquals(SpendStatus.PROCESSED, spend.getStatus());
-        assertEquals(comida, spend.getCategory());
-        assertEquals(new BigDecimal("25.00"), spend.getAmount());
-        assertEquals("Edited by the user", spend.getDescription());
-        assertEquals(USER_EDITED_AT, spend.getUpdatedAt());
-        verify(spendRepository).save(spend);
-        verify(spendRepository, never()).delete(any(Spend.class));
-    }
-
-    @Test
-    void categoryOnly_withNoQuotaLeftRestoresProcessedWithoutRetry() {
-        Spend spend = spendBeingReclassified(SpendStatus.PROCESSING);
-        when(enrichmentService.reclassify(any(), any(), any(), any()))
-            .thenThrow(new AiUsageLimitExceededException("BEDROCK", "limit"));
-
-        service.processCategoryOnlyEnrichment(spend.getId(), false);
-
-        assertEquals(SpendStatus.PROCESSED, spend.getStatus());
-        assertEquals(comida, spend.getCategory());
-    }
-
-    @Test
-    void categoryOnly_withoutStoredRawTextRestoresProcessedOnTheLastAttempt() {
-        Spend spend = spendBeingReclassified(SpendStatus.PROCESSING);
-        spend.getReceiptMetadata().setRawOcrText(null);
-
-        assertThrows(ReceiptProcessingException.class, () -> service.processCategoryOnlyEnrichment(spend.getId(), true));
-
-        assertEquals(SpendStatus.PROCESSED, spend.getStatus());
-        verifyNoInteractions(enrichmentService);
-    }
-
-    // ---- enrichment queue messages ----
-
-    @Test
-    void enrichmentMessage_withJustASpendIdRunsFullEnrichment() {
-        Spend spend = spendAwaitingEnrichment(SpendStatus.PROCESSING);
-        when(categoryRepository.findByName("Comida")).thenReturn(Optional.of(comida));
-        when(enrichmentService.enrich(user, "TOTAL 10")).thenReturn(classification("Comida", null));
-
-        service.processEnrichmentMessage(new SpendMessage(spend.getId(), false), false);
-
-        assertEquals(new BigDecimal("10.50"), spend.getAmount());
-        assertEquals(SpendStatus.PROCESSED, spend.getStatus());
-    }
-
-    @Test
-    void enrichmentMessage_markedCategoryOnlyRunsCategoryOnlyEnrichment() {
-        Spend spend = spendBeingReclassified(SpendStatus.PROCESSING);
-        when(categoryRepository.findByName("Comida")).thenReturn(Optional.of(comida));
-        when(enrichmentService.reclassify(any(), any(), any(), any())).thenReturn("Comida");
-
-        service.processEnrichmentMessage(new SpendMessage(spend.getId(), true), false);
-
-        assertEquals(new BigDecimal("25.00"), spend.getAmount());
-        assertEquals(SpendStatus.PROCESSED, spend.getStatus());
-        verify(enrichmentService, never()).enrich(any(), any());
     }
 }

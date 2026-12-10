@@ -6,7 +6,7 @@ public enum SpendStatus {
     PROCESSED,
     FAILED;
 
-    /** While in progress, a background result is on its way, so the Spend cannot be edited or reclassified. */
+    /** While in progress, a background result is on its way, so the Spend cannot be edited. */
     public boolean isInProgress() {
         return this == PENDING || this == PROCESSING;
     }

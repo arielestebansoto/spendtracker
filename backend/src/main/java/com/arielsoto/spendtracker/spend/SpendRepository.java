@@ -129,8 +129,8 @@ public interface SpendRepository extends JpaRepository<Spend, UUID>, JpaSpecific
     );
 
     /**
-     * Atomically claims a Spend for the Enrichment stage, full or category-only: PROCESSING in
-     * Enrichment, unclaimed or with a claim older than {@code staleBefore} (a worker that died). Stores
+     * Atomically claims a Spend for the Enrichment stage: PROCESSING in Enrichment,
+     * unclaimed or with a claim older than {@code staleBefore} (a worker that died). Stores
      * {@code claimToken}, which fences the stage's later writes ({@link #confirmClaim},
      * {@link #releaseEnrichment}), and renews the lease. Returns 1 if this worker won and 0 if the Spend
      * is not claimable.

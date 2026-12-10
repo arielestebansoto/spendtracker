@@ -40,17 +40,7 @@ class SpendEnrichmentListenerTest {
 
         listener().onMessage(spendId.toString(), "message-id", 1);
 
-        verify(processingService).processEnrichmentMessage(new SpendMessage(spendId, false), false);
-    }
-
-    // Reclassify sends "<spendId>:category-only"; the flag must reach the service.
-    @Test
-    void categoryOnlyMessageKeepsItsFlag() {
-        UUID spendId = UUID.randomUUID();
-
-        listener().onMessage(spendId + ":category-only", "message-id", 1);
-
-        verify(processingService).processEnrichmentMessage(new SpendMessage(spendId, true), false);
+        verify(processingService).processEnrichment(spendId, false);
     }
 
     @Test
@@ -59,7 +49,7 @@ class SpendEnrichmentListenerTest {
 
         listener().onMessage(spendId.toString(), "message-id", MAX_RECEIVE_COUNT);
 
-        verify(processingService).processEnrichmentMessage(new SpendMessage(spendId, false), true);
+        verify(processingService).processEnrichment(spendId, true);
     }
 
     // Returning normally makes the library delete the message: no retry could fix its body.
@@ -75,7 +65,7 @@ class SpendEnrichmentListenerTest {
     void processingFailureEscapesTheListener() {
         UUID spendId = UUID.randomUUID();
         RuntimeException failure = new RuntimeException("boom");
-        doThrow(failure).when(processingService).processEnrichmentMessage(new SpendMessage(spendId, false), false);
+        doThrow(failure).when(processingService).processEnrichment(spendId, false);
 
         RuntimeException thrown = assertThrows(
             RuntimeException.class,

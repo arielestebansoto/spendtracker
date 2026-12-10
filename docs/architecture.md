@@ -9,7 +9,7 @@ The technical side of SpendTracker: how a receipt is processed, the decisions be
 3. **Enrichment**: a worker sends the raw text, the category descriptions and the user's classification rules to Bedrock in one call. The model returns the amount, date, description, items and category.
 4. **Spend**: the Spend is `PROCESSED`. While it is `PENDING` or `PROCESSING`, the frontend polls its status.
 
-A Spend that fails ends up `FAILED` and stays visible, with its image, so the user can retry it or complete it by hand: editing a `FAILED` Spend sets its amount, date and category and makes it `PROCESSED`. A Spend completed by hand cannot be reclassified, because its data did not come from Enrichment. A receipt Textract cannot read (no text, or a multi-page PDF) fails on the first attempt and cannot be retried, because the same file always gives the same result, but it can be completed by hand. A manually entered Spend skips the pipeline and is `PROCESSED` from the start.
+A Spend that fails ends up `FAILED` and stays visible, with its image, so the user can retry it or complete it by hand: editing a `FAILED` Spend sets its amount, date and category and makes it `PROCESSED`. A receipt Textract cannot read (no text, or a multi-page PDF) fails on the first attempt and cannot be retried, because the same file always gives the same result, but it can be completed by hand. A manually entered Spend skips the pipeline and is `PROCESSED` from the start.
 
 ## Components
 
