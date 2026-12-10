@@ -59,6 +59,17 @@ spring:
               - openid
               - profile
               - email
+  ai:
+    bedrock:
+      aws:
+        # Caps a whole call, retries included, so Enrichment fits in the claim lease and the queue's visibility
+        # timeout (see app.aws below). Spring AI passes it to the AWS SDK client as its apiCallTimeout.
+        timeout: ${BEDROCK_API_CALL_TIMEOUT:PT45S}
+      converse:
+        chat:
+          model: ${BEDROCK_MODEL_ID:amazon.nova-micro-v1:0}
+          max-tokens: 2048
+          temperature: 0.0
 app:
   oauth2:
     default-success-url: ${OAUTH2_SUCCESS_URL}
@@ -102,9 +113,6 @@ app:
     threshold: ${STUCK_SPEND_THRESHOLD:PT5M}
     # Delay between cleanup runs, measured from the end of the previous run.
     interval: ${STUCK_SPEND_CLEANUP_INTERVAL:PT1M}
-  bedrock:
-    model-id: ${BEDROCK_MODEL_ID:amazon.titan-text-lite-v1}
-    api-call-timeout: ${BEDROCK_API_CALL_TIMEOUT:PT45S}
   receipt-upload-limit:
     # Receipt uploads per user, counted from Spends with a Receipt (see ReceiptUploadRateLimiter).
     per-minute: ${RECEIPT_UPLOADS_PER_MINUTE:5}
