@@ -20,8 +20,8 @@ import lombok.RequiredArgsConstructor;
  *
  * Uploads are counted from the user's Spends that have a Receipt, by creation time. Known gaps, accepted
  * for simplicity: deleting a Spend frees its slot, and concurrent uploads can each see the count below
- * the limit (nginx bounds that burst). Retry and reclassify are not counted: the Spend status and the AI
- * quota already bound them.
+ * the limit (nginx bounds that burst). A Retry is not counted: the Spend status and the AI quota
+ * already bound it.
  */
 @Service
 @EnableConfigurationProperties(ReceiptUploadLimitProperties.class)

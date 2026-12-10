@@ -24,8 +24,6 @@ import com.arielsoto.spendtracker.receipt.ReceiptValidationException;
 import com.arielsoto.spendtracker.receipt.SpendNotRetryableException;
 import com.arielsoto.spendtracker.spend.SpendInProgressException;
 import com.arielsoto.spendtracker.spend.SpendNotFoundException;
-import com.arielsoto.spendtracker.spend.SpendNotReclassifiableException;
-import com.arielsoto.spendtracker.spend.SpendWithoutReceiptException;
 
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
@@ -49,15 +47,14 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
     }
 
-    @ExceptionHandler({InvalidCategoryException.class, SpendWithoutReceiptException.class})
-    ProblemDetail handleBadRequest(RuntimeException e) {
+    @ExceptionHandler(InvalidCategoryException.class)
+    ProblemDetail handleBadRequest(InvalidCategoryException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());
     }
 
     @ExceptionHandler({
         RuleLimitExceededException.class,
         SpendInProgressException.class,
-        SpendNotReclassifiableException.class,
         SpendNotRetryableException.class
     })
     ProblemDetail handleConflict(RuntimeException e) {

@@ -2,7 +2,6 @@ package com.arielsoto.spendtracker.classifier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
@@ -51,13 +50,6 @@ class ClassificationPromptTest {
 
         assertThat(prompt).contains("DAY first").contains("03/12/2026 is 2026-12-03");
         assertThat(prompt).contains("DIC").contains("03/DIC/2026 is 2026-12-03");
-    }
-
-    @Test
-    void categoryOnlyPromptHasNoDateRule() {
-        String prompt = ClassificationPrompt.buildCategoryOnlyPrompt("Shop", List.of(), "text", CATEGORIES, List.of());
-
-        assertThat(prompt).doesNotContain("DAY first");
     }
 
     @Test
@@ -111,30 +103,5 @@ class ClassificationPromptTest {
         assertThat(prompt).contains(
             "If applicable rules assign different categories, return \"Uncategorized\".");
         assertThat(prompt).contains("additional classification context only");
-    }
-
-    @Test
-    void categoryOnlyPromptAsksOnlyForTheCategoryFromDescriptionItemsAndReceiptText() {
-        String prompt = ClassificationPrompt.buildCategoryOnlyPrompt(
-            "Corner shop",
-            List.of(new ClassifiedSpend.ClassifiedItem("Milk", new BigDecimal("4.50"))),
-            "TOTAL 42.50",
-            CATEGORIES,
-            List.of()
-        );
-
-        assertThat(prompt).contains("Corner shop").contains("Milk").contains("4.50").contains("TOTAL 42.50");
-        assertThat(prompt).contains("- Comida: Food and drink: supermarkets, restaurants.");
-        assertThat(prompt).contains("category");
-        assertThat(prompt).doesNotContain("amount (number)").doesNotContain("date (string");
-    }
-
-    @Test
-    void categoryOnlyPromptIncludesTheUsersRules() {
-        String prompt = ClassificationPrompt.buildCategoryOnlyPrompt(
-            "Shop", List.of(), "text", CATEGORIES, List.of(rule("uber", "Transporte"))
-        );
-
-        assertThat(prompt).contains("If the spend contains \"uber\", classify it as Transporte.");
     }
 }

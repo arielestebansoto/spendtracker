@@ -46,50 +46,6 @@ public class ClassificationPrompt {
         return prompt.toString();
     }
 
-    /**
-     * Prompt for Reclassify: the Spend is already extracted (and maybe corrected by the user), so the
-     * model is asked for the category only and nothing else.
-     */
-    public static String buildCategoryOnlyPrompt(
-        String description,
-        List<ClassifiedSpend.ClassifiedItem> items,
-        String ocrText,
-        List<Category> categories,
-        List<ClassificationRule> rules
-    ) {
-        StringBuilder prompt = new StringBuilder();
-
-        prompt.append("""
-            You are a receipt classifier. The spend below was already extracted from a receipt. Choose only its category.
-
-            Spend description:
-            """).append(description).append("\n\nSpend items:\n");
-
-        for (ClassifiedSpend.ClassifiedItem item : items) {
-            prompt.append("- ").append(item.description()).append(": ").append(item.amount()).append("\n");
-        }
-
-        prompt.append("""
-
-            Receipt text:
-            """).append(ocrText).append("""
-
-            Return ONLY a JSON object with this field:
-            - category (string): choose the ONE best category name from the supported categories listed below, based on what was purchased
-            """);
-
-        appendCategories(prompt, categories);
-        appendRules(prompt, rules);
-
-        prompt.append("""
-
-            IMPORTANT:
-            - Return ONLY the raw JSON object. No explanation, no markdown, no code blocks.
-            """);
-
-        return prompt.toString();
-    }
-
     private static void appendRules(StringBuilder prompt, List<ClassificationRule> rules) {
         if (rules == null || rules.isEmpty()) {
             return;
