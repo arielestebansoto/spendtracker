@@ -71,6 +71,7 @@ cd frontend && pnpm build
 - OAuth apps (Google, GitHub) are registered by hand in each provider's console; GitHub needs one OAuth App per environment, since it accepts a single callback URL: `docs/oauth-apps.md`
 - Each deploy runs the images of one commit: the deploy job records its SHA in `deploy.env` on the host, `IMAGE_TAG` is never in `.env`, and a rollback reruns `docker.yml` with a previous SHA. Manual `docker compose` commands on the host go through `scripts/spendtracker-compose.sh` in the `server` repo: `docs/deploy.md`
 - `main` is protected by a ruleset (created by hand in GitHub) that requires a pull request and the CI checks in `.github/workflows/ci.yml`; `docker.yml` runs the same checks before every deploy. Renaming a CI job breaks the ruleset: `docs/branch-protection.md`
+- Dependabot opens weekly update pull requests (`.github/dependabot.yml`); merging one is a dependency change and needs approval. Dependabot alerts, secret scanning and push protection are repo settings turned on by hand (Settings > Code security)
 - Required env vars: `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `OAUTH2_*` keys
 
 ## Coding Principles
