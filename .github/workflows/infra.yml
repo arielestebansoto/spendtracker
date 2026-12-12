@@ -71,7 +71,7 @@ jobs:
           terraform plan -input=false -lock=false -no-color 2>&1 | tee plan.txt
 
       - name: Comment the plan on the pull request
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           ROOT: ${{ matrix.root }}
           PLAN_OUTCOME: ${{ steps.plan.outcome }}
