@@ -1,29 +1,28 @@
 package com.arielsoto.spendtracker.storage;
 
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-import software.amazon.awssdk.regions.Region;
-import software.amazon.awssdk.services.s3.S3Client;
+import io.awspring.cloud.autoconfigure.s3.S3ClientCustomizer;
 
+/**
+ * Spring Cloud AWS builds the S3Client, with the region and credentials from the AWS SDK default chains
+ * (ADR 0007). This adds what its defaults lack.
+ */
 @Configuration
 @EnableConfigurationProperties(S3Properties.class)
-@ConditionalOnProperty(
-    prefix = "app.storage.s3",
-    name = "bucket-name",
-    matchIfMissing = false
-)
 class S3StorageConfig {
 
     // Caps a whole call, retries included. The Extraction worker downloads the image, so this counts
-    // towards the claim lease and the queue's visibility timeout.
+    // towards the claim lease and the queue's visibility timeout. It copies the configuration Spring Cloud
+    // AWS already set (its user agent): the lambda form of overrideConfiguration would replace it.
     @Bean
-    S3Client s3Client(S3Properties properties) {
-        return S3Client.builder()
-            .region(Region.of(properties.region()))
-            .overrideConfiguration(config -> config.apiCallTimeout(properties.apiCallTimeout()))
-            .build();
+    S3ClientCustomizer s3ApiCallTimeout(S3Properties properties) {
+        return builder -> builder.overrideConfiguration(
+            builder.overrideConfiguration().toBuilder()
+                .apiCallTimeout(properties.apiCallTimeout())
+                .build()
+        );
     }
 }

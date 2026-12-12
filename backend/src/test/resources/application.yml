@@ -9,7 +9,6 @@ app:
   storage:
     s3:
       bucket-name: test-bucket
-      region: us-east-1
       api-call-timeout: PT10S
   sqs:
     region: us-east-1
@@ -49,6 +48,9 @@ app:
 spring:
   cloud:
     aws:
+      # The library's S3Client needs a region to be created, and CI has no AWS_REGION. Tests never call S3.
+      region:
+        static: us-east-1
       sqs:
         enabled: false # like app.sqs.polling-enabled: tests never talk to SQS
   ai:
