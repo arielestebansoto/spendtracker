@@ -1,0 +1,46 @@
+name: Dependency submission
+
+# Sends the backend's resolved Gradle dependencies to GitHub's dependency graph, so Dependabot alerts
+# cover them (#156). GitHub cannot read them from build.gradle: the Spring Boot BOM sets most versions,
+# and the transitive dependencies are not written anywhere. Alerts are computed for the default branch,
+# and new advisories are matched against the last snapshot, so it only runs when the backend changes.
+# Not a required check: it never blocks a pull request or a deploy.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "backend/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gradle:
+    name: Submit Gradle dependencies
+    runs-on: ubuntu-latest
+
+    # The Dependency Submission API needs write access, so only this job gets it.
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # Resolves every dependency with Gradle (no compile, no tests) and submits the snapshot.
+      # Pinned to a commit SHA because the job can write to the repo. v6 instead of the v4 of
+      # ci.yml: v4 has had no release since 2025, and the build runs on Gradle 9.4.
+      # No cache: it runs rarely, and v6's default cache provider is a proprietary component.
+      - name: Submit dependency graph
+        uses: gradle/actions/dependency-submission@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          build-root-directory: backend
+          cache-disabled: true
