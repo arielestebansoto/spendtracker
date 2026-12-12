@@ -2,7 +2,6 @@ package com.arielsoto.spendtracker.storage;
 
 import java.util.UUID;
 
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.core.io.Resource;
 
 import org.springframework.stereotype.Service;
@@ -13,7 +12,6 @@ import com.arielsoto.spendtracker.user.UserApp;
 import lombok.extern.slf4j.Slf4j;
 
 @Service
-@ConditionalOnBean(FileStorageService.class)
 @Slf4j
 public class SpendReceiptStorageService {
 

@@ -96,9 +96,10 @@ app:
   billing:
     enabled: false
   storage:
+    # The S3Client comes from Spring Cloud AWS (ADR 0007): region and credentials from the AWS SDK default
+    # chains, so the region is AWS_REGION. S3StorageConfig adds api-call-timeout.
     s3:
       bucket-name: ${S3_BUCKET_NAME:}
-      region: ${AWS_REGION:}
       api-call-timeout: ${S3_API_CALL_TIMEOUT:PT10S}
   sqs:
     region: ${AWS_REGION:}
