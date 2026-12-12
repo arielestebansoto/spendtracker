@@ -1,15 +1,16 @@
 # Dependabot version updates (#156). Its pull requests are proposals: merging one is a dependency
 # change, which needs explicit approval like any other (AGENTS.md). CI runs on them as on any pull request.
 #
-# Weekly, with minor and patch updates grouped into one pull request per ecosystem to keep the number
-# low. Major updates arrive one per pull request, since each one can break the build.
+# Monthly, with minor and patch updates grouped into one pull request per ecosystem to keep the number
+# low. Major updates arrive one per pull request, since each one can break the build. Security fixes
+# do not wait for the schedule: Dependabot alerts report a vulnerable dependency the day it is published.
 version: 2
 
 updates:
   - package-ecosystem: gradle
     directory: /backend
     schedule:
-      interval: weekly
+      interval: monthly
     commit-message:
       prefix: build
       include: scope
@@ -21,10 +22,14 @@ updates:
   - package-ecosystem: npm
     directory: /frontend
     schedule:
-      interval: weekly
+      interval: monthly
     commit-message:
       prefix: build
       include: scope
+    # The types follow the Node runtime (24 in frontend/Dockerfile and ci.yml), not the latest Node.
+    ignore:
+      - dependency-name: "@types/node"
+        versions: [">= 25"]
     groups:
       frontend-minor-and-patch:
         update-types: [minor, patch]
@@ -32,7 +37,7 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     commit-message:
       prefix: ci
       include: scope
@@ -47,7 +52,7 @@ updates:
       - /backend
       - /frontend
     schedule:
-      interval: weekly
+      interval: monthly
     commit-message:
       prefix: build
       include: scope
