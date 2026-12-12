@@ -41,7 +41,7 @@ dependencies {
 	testImplementation 'org.springframework.boot:spring-boot-testcontainers'
 	testImplementation 'org.testcontainers:junit-jupiter:1.21.3'
 	testImplementation 'org.testcontainers:postgresql:1.21.3'
-	implementation("net.logstash.logback:logstash-logback-encoder:8.1")
+	implementation("net.logstash.logback:logstash-logback-encoder:9.0")
 	// Spring Cloud AWS BOM: it also sets the AWS SDK version (2.57.0 with 4.2.2) for the software.amazon.awssdk modules below.
 	// The 4.0.x–4.2.x lines target Spring Boot 4.0 and 4.3+ targets Boot 4.2; no line targets Boot 4.1, where 4.2.x
 	// was checked to work (#205). Move to 4.3+ together with Boot 4.2.
