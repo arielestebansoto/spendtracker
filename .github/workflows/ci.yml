@@ -28,7 +28,7 @@ jobs:
           java-version: 21
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v5
 
       # ubuntu-latest has Docker, so the Testcontainers tests run instead of being skipped.
       - name: Run tests
