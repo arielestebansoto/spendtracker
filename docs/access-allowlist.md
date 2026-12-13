@@ -2,7 +2,7 @@
 
 The allowlist limits login to invited people: the app calls paid AI services (Textract, Bedrock), so open sign-up is a billing risk. An invitation is a row in the `allowed_emails` table, added or removed with SQL, so it needs no redeploy.
 
-In production it is off for now (`ACCESS_ALLOWLIST_ENABLED=false` since 2026-12-02), so anyone can log in and try the app; the per-user and global AI quotas cap the cost. To turn it back on, set the variable to `true` (or remove it) in the host's `.env` and restart the backend.
+In production it is off for now (`false` since 2026-12-02), so anyone can log in and try the app; the per-user and global AI quotas cap the cost. To turn it back on, set the parameter `/spendtracker/prod/access/allowlist-enabled` to `true` (or delete it) and restart the backend ([`deploy.md`](deploy.md#changing-a-setting)).
 
 ## How a login is checked
 

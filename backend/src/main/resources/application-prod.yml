@@ -1,3 +1,34 @@
+# In prod the settings come from Parameter Store (ADR 0009, docs/deploy.md). The import reads every parameter under
+# /spendtracker/prod/ and names each one after the rest of its path, with dots for slashes: the parameter
+# /spendtracker/prod/database/password becomes ${database.password}. Each line below says which parameter fills
+# which setting. Not optional: if the parameters cannot be read, the app does not start.
+spring:
+  config:
+    import: aws-parameterstore:/spendtracker/prod/
+
+  datasource:
+    url: ${database.url}
+    username: ${database.username}
+    password: ${database.password}
+
+  security:
+    oauth2:
+      client:
+        registration:
+          github:
+            client-id: ${oauth.github.client-id}
+            client-secret: ${oauth.github.client-secret}
+          google:
+            client-id: ${oauth.google.client-id}
+            client-secret: ${oauth.google.client-secret}
+
+  # Optional parameters: the value after the colon is the default, the same as in application.yml.
+  ai:
+    bedrock:
+      converse:
+        chat:
+          model: ${bedrock.model-id:amazon.nova-micro-v1:0}
+
 server:
   forward-headers-strategy: framework
   
@@ -8,8 +39,22 @@ server:
         secure: true
         same-site: lax
 app:
+  oauth2:
+    default-success-url: ${oauth.success-url}
+    failure-url: ${oauth.failure-url:${oauth.success-url}}
   cors:
-    allowed-origins: ${CORS_ALLOWED_ORIGINS}
+    allowed-origins: ${cors.allowed-origins}
+  access:
+    allowlist-enabled: ${access.allowlist-enabled:true}
+  storage:
+    s3:
+      bucket-name: ${s3.bucket-name}
+  sqs:
+    receipt-extraction-queue-url: ${sqs.receipt-extraction-queue-url}
+    spend-enrichment-queue-url: ${sqs.spend-enrichment-queue-url}
+  receipt-upload-limit:
+    per-minute: ${uploads.per-minute:5}
+    per-day: ${uploads.per-day:30}
 
 logging:
   level:
