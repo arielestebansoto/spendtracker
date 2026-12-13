@@ -15,7 +15,7 @@ Placeholders used below:
 | `<ec2-public-dns>` | same page, **Public IPv4 DNS** |
 | `<rds-endpoint>` | RDS > Databases > the instance > **Connectivity & security > Endpoint** |
 | `<region>`, `<account-id>` | the region and account of both instances |
-| `<db-name>`, `<db-user>` | the database and user in `DB_URL` / `DB_USER` of the production `.env` |
+| `<db-name>`, `<db-user>` | the database and user in the parameters `/spendtracker/prod/database/url` / `database/username` ([`deploy.md`](deploy.md#settings-in-parameter-store)) |
 
 ## 1. Make RDS private
 

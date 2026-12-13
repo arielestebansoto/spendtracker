@@ -26,7 +26,7 @@ A Google OAuth client accepts several *Authorized redirect URIs*. Add the callba
 | `OAUTH2_GITHUB_CLIENT_ID`, `OAUTH2_GITHUB_CLIENT_SECRET` | The environment's GitHub OAuth App |
 | `OAUTH2_GOOGLE_CLIENT_ID`, `OAUTH2_GOOGLE_CLIENT_SECRET` | The Google OAuth client |
 
-In dev they go in the repo's `.env`; in prod, in `/opt/spendtracker/.env` on the EC2 host. After changing them in prod, recreate the backend: `scripts/spendtracker-compose.sh up -d backend` from the `server` repo ([`deploy.md`](deploy.md#manual-commands-on-the-host)). `restart` does not reload `.env`.
+In dev all four go in the repo's `.env`. In prod they are the parameters `/spendtracker/prod/oauth/github/client-id`, `.../github/client-secret`, `.../google/client-id` and `.../google/client-secret` in Parameter Store ([`deploy.md`](deploy.md#settings-in-parameter-store)). After changing one in prod, restart the backend, which reads them when it starts: `scripts/spendtracker-compose.sh restart backend` from the `server` repo.
 
 ## GitHub users with a private email
 

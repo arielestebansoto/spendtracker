@@ -9,30 +9,15 @@ services:
       retries: 3
       start_period: 30s
 
+    # The backend gets its settings only from .env, line by line, so a variable missing from .env is not set at
+    # all. In prod Spring also looks up some parameters as variables (${s3.bucket-name} as S3_BUCKET_NAME), so a
+    # NAME: ${NAME} entry under environment would pass a missing one as an empty value that hides the parameter
+    # (docs/deploy.md).
     env_file:
       - .env
 
     environment:
       JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
-      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE}
-
-      DB_URL: ${DB_URL}
-      DB_USER: ${DB_USER}
-      DB_PASS: ${DB_PASS}
-
-      OAUTH2_GITHUB_CLIENT_ID: ${OAUTH2_GITHUB_CLIENT_ID}
-      OAUTH2_GITHUB_CLIENT_SECRET: ${OAUTH2_GITHUB_CLIENT_SECRET}
-
-      OAUTH2_GOOGLE_CLIENT_ID: ${OAUTH2_GOOGLE_CLIENT_ID}
-      OAUTH2_GOOGLE_CLIENT_SECRET: ${OAUTH2_GOOGLE_CLIENT_SECRET}
-
-      AWS_REGION: ${AWS_REGION}
-      S3_BUCKET_NAME: ${S3_BUCKET_NAME}
-      SQS_RECEIPT_EXTRACTION_QUEUE_URL: ${SQS_RECEIPT_EXTRACTION_QUEUE_URL}
-      SQS_SPEND_ENRICHMENT_QUEUE_URL: ${SQS_SPEND_ENRICHMENT_QUEUE_URL}
-      BEDROCK_MODEL_ID: ${BEDROCK_MODEL_ID:-amazon.nova-micro-v1:0}
-
-
 
     networks:
       - app

@@ -24,7 +24,7 @@ The backend reads the work queue URLs from these variables (ticket #80 consumes 
 | `SQS_RECEIPT_EXTRACTION_QUEUE_URL` | URL of `<env>-receipt-extraction` |
 | `SQS_SPEND_ENRICHMENT_QUEUE_URL` | URL of `<env>-spend-enrichment` |
 
-A queue URL looks like `https://sqs.<region>.amazonaws.com/<account-id>/<queue-name>`. Copy the URL from the queue's Details page into `.env`. `docker-compose.yml` lists the backend's variables explicitly under `environment:`, so the ticket that reads them must add both there too.
+A queue URL looks like `https://sqs.<region>.amazonaws.com/<account-id>/<queue-name>`. Copy the URL from the queue's Details page into the dev `.env`, or for prod into the parameters `/spendtracker/prod/sqs/receipt-extraction-queue-url` and `.../sqs/spend-enrichment-queue-url` ([`deploy.md`](deploy.md#settings-in-parameter-store)).
 
 ## Queue settings
 
