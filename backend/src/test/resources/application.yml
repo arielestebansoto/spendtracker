@@ -11,7 +11,6 @@ app:
       bucket-name: test-bucket
       api-call-timeout: PT10S
   sqs:
-    region: us-east-1
     receipt-extraction-queue-url: http://localhost/test-receipt-extraction
     spend-enrichment-queue-url: http://localhost/test-spend-enrichment
     max-receive-count: 3
@@ -52,7 +51,7 @@ spring:
       region:
         static: us-east-1
       sqs:
-        enabled: false # like app.sqs.polling-enabled: tests never talk to SQS
+        enabled: false # like app.sqs.polling-enabled: tests never talk to SQS. TestQueueConfig replaces the publisher
   ai:
     model:
       # No Spring AI ChatModel: tests never talk to Bedrock, and its auto-configuration needs an AWS region at startup.

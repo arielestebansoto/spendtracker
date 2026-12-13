@@ -29,7 +29,7 @@ class SpendEnrichmentListenerTest {
 
     private SpendEnrichmentListener listener() {
         SqsProperties properties = new SqsProperties(
-            "us-east-1", "extraction-url", "enrichment-url", MAX_RECEIVE_COUNT, true
+            "extraction-url", "enrichment-url", MAX_RECEIVE_COUNT, true
         );
         return new SpendEnrichmentListener(properties, processingService);
     }
