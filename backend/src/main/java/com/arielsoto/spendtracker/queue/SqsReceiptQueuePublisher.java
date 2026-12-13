@@ -2,16 +2,19 @@ package com.arielsoto.spendtracker.queue;
 
 import java.util.UUID;
 
-import software.amazon.awssdk.services.sqs.SqsClient;
+import io.awspring.cloud.sqs.operations.SqsTemplate;
 
+/**
+ * Publishes to the receipt queues through Spring Cloud AWS's SqsTemplate (ADR 0008).
+ */
 public class SqsReceiptQueuePublisher implements ReceiptQueuePublisher {
 
-    private final SqsClient sqs;
+    private final SqsTemplate sqsTemplate;
     private final String extractionQueueUrl;
     private final String enrichmentQueueUrl;
 
-    public SqsReceiptQueuePublisher(SqsClient sqs, SqsProperties properties) {
-        this.sqs = sqs;
+    public SqsReceiptQueuePublisher(SqsTemplate sqsTemplate, SqsProperties properties) {
+        this.sqsTemplate = sqsTemplate;
         this.extractionQueueUrl = properties.receiptExtractionQueueUrl();
         this.enrichmentQueueUrl = properties.spendEnrichmentQueueUrl();
     }
@@ -26,7 +29,9 @@ public class SqsReceiptQueuePublisher implements ReceiptQueuePublisher {
         send(enrichmentQueueUrl, spendId);
     }
 
+    // The body is the Spend id as plain text, which the listeners parse. The template would send a UUID
+    // payload as JSON, in quotes. Given a URL, it sends without looking the queue up by name.
     private void send(String queueUrl, UUID spendId) {
-        sqs.sendMessage(request -> request.queueUrl(queueUrl).messageBody(spendId.toString()));
+        sqsTemplate.send(queueUrl, spendId.toString());
     }
 }
