@@ -43,7 +43,7 @@ jobs:
     steps:
 
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -111,7 +111,7 @@ jobs:
           echo "value=$TAG" >> "$GITHUB_OUTPUT"
 
       # Check out the deployed commit, so a rollback also gets the Compose files its images were built with.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ steps.tag.outputs.value }}
 
